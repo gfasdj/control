@@ -66,7 +66,7 @@ $$;
 
 create or replace function public.gen_invite_code()
 returns text language sql volatile as $$
-  select substr(translate(upper(encode(gen_random_bytes(9), 'base64')), '+/=0O1IL', ''), 1, 6);
+  select upper(substr(translate(md5(random()::text || clock_timestamp()::text), '01', ''), 1, 6));
 $$;
 
 -- Crear hogar (quien lo crea queda como admin)

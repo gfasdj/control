@@ -7,6 +7,8 @@ import { computeAlerts } from './lib/analytics.js';
 import { notifyNew, scheduleDueNotifications } from './lib/notify.js';
 
 const Ctx = createContext(null);
+// Se lee al cargar, antes de que Supabase limpie la dirección del link del email
+const RECOVERY_AT_LOAD = /type=recovery/.test(location.hash);
 export const useStore = () => useContext(Ctx);
 
 const flat = (r) => ({ ...r.data, id: r.id, kind: r.kind, owner_id: r.owner_id, private: r.private, created_at: r.created_at, updated_at: r.updated_at });
@@ -23,7 +25,7 @@ export function StoreProvider({ children }) {
   const [rates, setRates] = useState(cachedRates());
   const [toast, setToast] = useState(null);
   const [online, setOnline] = useState(navigator.onLine);
-  const [recovery, setRecovery] = useState(() => /type=recovery/.test(location.hash));
+  const [recovery, setRecovery] = useState(RECOVERY_AT_LOAD);
   const toastT = useRef();
 
   const showToast = useCallback((msg, type = 'ok') => {

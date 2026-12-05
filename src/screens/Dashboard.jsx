@@ -88,7 +88,7 @@ export default function Dashboard() {
 
       {!hasData && (
         <div className="card mt16">
-          <Empty emoji="👋" title="Empezá cargando tu primer movimiento" text="Tocá el botón + de abajo para sumar un ingreso o un gasto. Con unos días de datos, el tablero se llena solo."
+          <Empty emoji="👋" title="Empezá cargando tu primer movimiento" text="Tocá Cargar (el botón +) para sumar un ingreso o un gasto. Con unos días de datos, el tablero se llena solo."
             action={<button className="btn primary" onClick={() => go('nuevo', { tipo: 'ingreso' })}>Cargar un ingreso</button>} />
         </div>
       )}
