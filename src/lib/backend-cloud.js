@@ -31,7 +31,7 @@ export function makeCloudBackend({ url, key }) {
       return () => data.subscription.unsubscribe();
     },
     async signUp({ email, password, name, avatar, color }) {
-      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { name, avatar, color } } });
+      const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { name, avatar, color }, emailRedirectTo: location.origin + location.pathname } });
       err(error);
       if (!data.session) throw new Error('Te mandamos un email para confirmar la cuenta. Confirmalo y después iniciá sesión.');
       userId = data.user.id;
@@ -44,7 +44,7 @@ export function makeCloudBackend({ url, key }) {
     },
     async signOut() { await sb.auth.signOut(); },
     async changePassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); err(error); },
-    async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email.trim()); err(error); },
+    async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin + location.pathname }); err(error); },
 
     async getProfiles(ids) {
       if (!ids.length) return [];

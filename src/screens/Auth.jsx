@@ -41,18 +41,35 @@ export default function Auth() {
   const swap = (m) => { setMode(m); switchBackend(); };
 
   return (
+    <div className={cls('auth-wrap', step === 2 && mode === 'signup' && 'wide')}>
+      <aside className="auth-hero">
+        <div className="orb" />
+        <div className="row" style={{ gap: 12 }}><div className="brand-logo" style={{ width: 46, height: 46, borderRadius: 14 }}><Wallet size={24} color="#fff" /></div><div style={{ fontSize: 22, fontWeight: 800 }}>Control</div></div>
+        <div>
+          <h2 className="auth-hero-title">Tus finanzas y las de tu casa, en un solo lugar.</h2>
+          <ul className="auth-hero-list">
+            <li><span>💸</span>Gastos, ingresos y cuotas de tarjeta</li>
+            <li><span>🏠</span>Finanzas compartidas con tu hogar</li>
+            <li><span>🔔</span>Avisos cuando gastás de más o se acerca un vencimiento</li>
+            <li><span>🚗</span>Vehículos, bienes, ahorros e inversiones</li>
+            <li><span>💵</span>Pesos y dólares con cotización automática</li>
+          </ul>
+        </div>
+        <div className="small" style={{ opacity: .7 }}>Web, Android y iPhone · los datos se sincronizan</div>
+      </aside>
     <div className="auth">
       {step === 2 && mode === 'signup' ? (
         <form onSubmit={submit} style={{ animation: 'pageIn .3s' }}>
           <button type="button" className="icon-btn" onClick={() => setStep(1)} aria-label="Volver"><ChevronLeft /></button>
           <h1 className="mt16" style={{ textAlign: 'left', fontSize: 24 }}>Elegí tu avatar</h1>
           <p className="muted small">Así te van a ver los demás en el hogar. Después podés subir tu propia foto.</p>
-          <AvatarEditor value={f.avatar} onChange={set('avatar')} name={f.name} color={f.color} />
-          <Field label="Tu color">
-            <div className="swatches">{USER_COLORS.map(c => <button type="button" key={c} aria-label={`Color ${c}`} className={cls('swatch', f.color === c && 'on')} style={{ background: c }} onClick={() => set('color')(c)} />)}</div>
-          </Field>
-          {error && <div className="small" style={{ color: 'var(--crit)', marginBottom: 10 }}>{error}</div>}
-          <button className="btn primary block" disabled={busy}>{busy ? 'Creando…' : 'Crear cuenta'}</button>
+          <AvatarEditor value={f.avatar} onChange={set('avatar')} name={f.name} color={f.color}>
+            <Field label="Tu color">
+              <div className="swatches">{USER_COLORS.map(c => <button type="button" key={c} aria-label={`Color ${c}`} className={cls('swatch', f.color === c && 'on')} style={{ background: c }} onClick={() => set('color')(c)} />)}</div>
+            </Field>
+            {error && <div className="small" style={{ color: 'var(--crit)', marginBottom: 10 }}>{error}</div>}
+            <button className="btn primary block" disabled={busy}>{busy ? 'Creando…' : 'Crear cuenta'}</button>
+          </AvatarEditor>
         </form>
       ) : (
         <form onSubmit={submit}>
@@ -104,6 +121,7 @@ export default function Auth() {
           </div>
         </form>
       )}
+    </div>
     </div>
   );
 }

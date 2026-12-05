@@ -38,7 +38,7 @@ function useTheme(theme) {
 }
 
 export default function App() {
-  const { user, profile, households, hhId, household, settings, toast, online, vehicles } = useStore();
+  const { user, profile, households, hhId, household, settings, toast, online, vehicles, backend } = useStore();
   const { screen, params } = useRoute();
   const [quick, setQuick] = useState(false);
   useTheme(settings.theme);
@@ -94,7 +94,7 @@ export default function App() {
 
   return (
     <div className={`app${user && hhId && households.length ? ' has-nav' : ''}`}>
-      {inFrame && <div className="offline" style={{ background: 'var(--info)', color: '#fff' }}>Vista previa · los datos quedan solo en este navegador</div>}
+      {inFrame && backend.mode === 'local' && <div className="offline" style={{ background: 'var(--info)', color: '#fff' }}>Vista previa · los datos quedan solo en este navegador</div>}
       {!online && <div className="offline">Sin conexión · los cambios pueden no guardarse</div>}
       {body}
       {toast && <div key={toast.k} className={`toast ${toast.type}`}>{toast.type === 'error' ? <AlertCircle size={18} color="var(--crit)" /> : <CheckCircle2 size={18} color="var(--accent)" />}{toast.msg}</div>}

@@ -18,7 +18,7 @@ const Opt = ({ label, list, value, onChange, swatch }) => (
 );
 
 // onPhoto(file) => Promise<string avatar> — si no se pasa, no se ofrece la opción de foto
-export function AvatarEditor({ value, onChange, name, color, onPhoto }) {
+export function AvatarEditor({ value, onChange, name, color, onPhoto, children }) {
   const initialTab = value?.startsWith('emoji:') ? 'emoji' : value?.startsWith('photo:') ? 'foto' : 'ilustrado';
   const [tab, setTab] = useState(initialTab);
   const [busy, setBusy] = useState(false);
@@ -31,10 +31,13 @@ export function AvatarEditor({ value, onChange, name, color, onPhoto }) {
   if (onPhoto) tabs.push({ value: 'foto', label: 'Mi foto' });
 
   return (
-    <div>
-      <div style={{ display: 'grid', placeItems: 'center', margin: '4px 0 16px' }}>
+    <div className="avatar-editor">
+      <div className="ae-preview">
         <div style={{ animation: 'logoIn .5s' }} key={value}><Avatar avatar={value} name={name} color={color} size={104} ring /></div>
+        {name && <div className="ae-name bold">{name}</div>}
       </div>
+      {children && <div className="ae-extra">{children}</div>}
+      <div className="ae-options">
       <Seg options={tabs} value={tab} onChange={(t) => {
         setTab(t);
         if (t === 'emoji' && !value?.startsWith('emoji:')) onChange(`emoji:${emoji}|${emojiBg}`);
@@ -70,6 +73,7 @@ export function AvatarEditor({ value, onChange, name, color, onPhoto }) {
             try { const small = await prepareFile(f, 512, 0.82); onChange(await onPhoto(small)); } finally { setBusy(false); }
           }} />
         </>}
+      </div>
       </div>
     </div>
   );
