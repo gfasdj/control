@@ -29,6 +29,9 @@ export function StoreProvider({ children }) {
   const [rates, setRates] = useState(cachedRates());
   const [toast, setToast] = useState(null);
   const [online, setOnline] = useState(navigator.onLine);
+  // Para no mostrar pantallas a medio cargar: hogares leídos y datos del hogar leídos al menos una vez
+  const [householdsLoaded, setHouseholdsLoaded] = useState(false);
+  const [loadedHh, setLoadedHh] = useState(null);
   const [recovery, setRecovery] = useState(RECOVERY_AT_LOAD);
   const toastT = useRef();
 
@@ -67,6 +70,7 @@ export function StoreProvider({ children }) {
   }, [backend, user]);
 
   useEffect(() => {
+    setHouseholdsLoaded(false); setLoadedHh(null);
     if (!user) { setProfile(null); setHouseholds([]); setHhId(null); setRecords([]); return; }
     (async () => {
       let p = null;
@@ -88,7 +92,8 @@ export function StoreProvider({ children }) {
         } catch (e) { showToast('No se pudo usar la invitación: ' + e.message, 'error'); }
         history.replaceState(null, '', '#/inicio');
       }
-    })().catch(e => { showToast(e.message, 'error'); setProfile(pr => pr || { id: user.id, name: user.email.split('@')[0], settings: {} }); });
+      setHouseholdsLoaded(true);
+    })().catch(e => { showToast(e.message, 'error'); setProfile(pr => pr || { id: user.id, name: user.email.split('@')[0], settings: {} }); setHouseholdsLoaded(true); });
   }, [user, backend, loadHouseholds, showToast]);
 
   // ---- Registros del hogar activo
@@ -100,6 +105,7 @@ export function StoreProvider({ children }) {
       setRecords(recs); setMembers(mem);
     } catch (e) { showToast(e.message, 'error'); }
     setLoading(false);
+    setLoadedHh(hhId);
   }, [backend, hhId, showToast]);
 
   useEffect(() => {
@@ -253,7 +259,7 @@ export function StoreProvider({ children }) {
     backend, user, profile, households, hhId, setHhId, household: households.find(h => h.id === hhId), members, memberById,
     records, loading, rates, rate, settings, scope, movs, ...data, alerts: visibleAlerts, allAlerts: alerts, dismissAlert,
     save, remove, createHousehold, joinHousehold, loadHouseholds, loadRecords, updateProfile, updateSettings, switchBackend,
-    toast, showToast, online, recovery, setRecovery, refreshWidgets: () => setWidgetTick(n => n + 1),
+    toast, showToast, online, recovery, setRecovery, householdsLoaded, hhReady: !!hhId && loadedHh === hhId, refreshWidgets: () => setWidgetTick(n => n + 1),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

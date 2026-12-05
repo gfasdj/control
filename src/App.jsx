@@ -43,8 +43,19 @@ function useTheme(theme) {
   }, [theme]);
 }
 
+// Pantalla de carga con el logo de Control (misma que la de index.html, sin saltos)
+function Splash() {
+  return (
+    <div className="splash" role="status" aria-label="Cargando">
+      <div className="splash-logo"><span className="splash-ring" /><span className="splash-ring r2" /><Wallet size={40} color="#fff" /></div>
+      <div className="splash-name">Control</div>
+      <div className="splash-bar"><i /></div>
+    </div>
+  );
+}
+
 export default function App() {
-  const { user, profile, households, hhId, household, settings, toast, online, vehicles, backend, recovery, setRecovery, showToast } = useStore();
+  const { user, profile, households, hhId, household, settings, toast, online, vehicles, backend, recovery, setRecovery, showToast, householdsLoaded, hhReady } = useStore();
   const [newPw, setNewPw] = useState('');
   const { screen, params } = useRoute();
   const [quick, setQuick] = useState(false);
@@ -68,7 +79,7 @@ export default function App() {
   }, [user, hhId, vehicles]);
 
   let body;
-  if (user === undefined || (user && !profile)) body = <div className="loader" />;
+  if (user === undefined || (user && (!profile || !householdsLoaded)) || (user && hhId && !hhReady)) body = <Splash />;
   else if (!user) body = <Auth />;
   else if (!households.length || !hhId) body = <Onboarding />;
   else {
