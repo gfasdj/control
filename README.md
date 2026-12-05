@@ -34,7 +34,7 @@ Cargá en **Settings → Secrets and variables → Actions**:
 Sin estos secretos se genera un APK de prueba (*debug*), que funciona igual, pero cada versión nueva pide desinstalar la anterior.
 
 ### Firma de los cambios (Netlify)
-El plan gratis de Netlify solo publica repos privados si el autor del commit es miembro de la cuenta de Netlify.
+El plan gratis de Netlify solo publica repos privados si quien sube los cambios es miembro de la cuenta de Netlify. Por eso este repositorio es **público** (no contiene datos ni claves privadas: los datos están en Supabase y la clave de firma del APK no se sube).
 En GitHub Desktop: **Repository → Repository settings → Git config → Use a local Git config**, con el nombre y el email de la cuenta personal de GitHub (gfasdj).
 
 ## 3. Uso
