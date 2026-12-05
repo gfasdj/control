@@ -33,6 +33,10 @@ Cargá en **Settings → Secrets and variables → Actions**:
 
 Sin estos secretos se genera un APK de prueba (*debug*), que funciona igual, pero cada versión nueva pide desinstalar la anterior.
 
+### Firma de los cambios (Netlify)
+El plan gratis de Netlify solo publica repos privados si el autor del commit es miembro de la cuenta de Netlify.
+En GitHub Desktop: **Repository → Repository settings → Git config → Use a local Git config**, con el nombre y el email de la cuenta personal de GitHub (gfasdj).
+
 ## 3. Uso
 
 1. Cada persona crea su cuenta (nombre, email, contraseña y avatar).
