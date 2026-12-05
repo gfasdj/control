@@ -19,7 +19,7 @@ export default function Entry({ params }) {
     ...existing, amount: existing.amount ? String(existing.amount).replace('.', ',') : '', km: existing.km ? String(existing.km) : '', litros: existing.litros ? String(existing.litros).replace('.', ',') : '',
   } : {
     type: params.tipo === 'ingreso' ? 'ingreso' : 'gasto',
-    amount: due?.amount ? String(due.amount).replace('.', ',') : '',
+    amount: due?.amount ? String(due.amount).replace('.', ',') : params.monto ? String(params.monto).replace('.', ',') : '',
     currency: due?.currency || 'ARS',
     categoryId: params.cat || due?.categoryId || (params.vehiculo ? cats.find(c => c.fuel)?.id : '') || '',
     date: todayISO(), note: due ? due.name : '', method: 'debito', cuotas: 1, firstInstallment: '',

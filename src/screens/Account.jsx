@@ -9,6 +9,8 @@ import { DOLAR_TYPES, USER_COLORS } from '../lib/defaults.js';
 import { fmtMoney, cls, parseAmount, todayISO, uid } from '../lib/util.js';
 import { getCloudConfig, setCloudConfig, setMode } from '../lib/config.js';
 import { requestNotifPermission } from '../lib/notify.js';
+import { InviteActions } from '../components/Invite.jsx';
+import { widgetsAvailable, widgetHidden, setWidgetHidden } from '../lib/widgets.js';
 import { go } from '../router.js';
 
 export function More() {
@@ -33,6 +35,7 @@ export function More() {
       <div className="section-title"><h3>Control</h3></div>
       <div className="list">
         <Row icon="🔔" title="Avisos" sub="Gastos altos, vencimientos, vehículos" to="avisos" badge={alerts.length || null} />
+        <Row icon="🏠" title="Casa" sub="Alquiler, expensas, servicios y arreglos" to="casa" />
         <Row icon="📅" title="Vencimientos" sub="Alquiler, expensas, servicios" to="vencimientos" badge={dues.filter(d => d.active !== false && d.nextDate < todayISO()).length || null} />
         <Row icon="💳" title="Cuotas" sub="Compras con tarjeta en cuotas" to="cuotas" />
         <Row icon="🏷️" title="Categorías y límites" sub="Crear categorías y presupuestos" to="categorias" />
@@ -42,7 +45,7 @@ export function More() {
       </div>
       <div className="section-title"><h3>Hogar y cuenta</h3></div>
       <div className="list">
-        <Row icon="🏠" title={household?.name || 'Hogar'} sub={`${members.length} miembro${members.length === 1 ? '' : 's'} · invitar, cambiar de finanza`} to="hogar" />
+        <Row icon="🏠" title={household?.name || 'Hogar'} sub={`${members.length} miembro${members.length === 1 ? '' : 's'} · invitar a tu pareja o familia`} to="hogar" />
         <Row icon="⚙️" title="Ajustes" sub="Dólar, tema, notificaciones, nube, copia de seguridad" to="ajustes" />
       </div>
       <button className="btn danger block mt24" onClick={async () => { if (await confirm({ title: '¿Cerrar sesión?', ok: 'Cerrar sesión', danger: true })) backend.signOut(); }}><LogOut size={18} /> Cerrar sesión</button>
@@ -73,25 +76,22 @@ export function Household() {
   const [sheet, setSheet] = useState(null);
   const [val, setVal] = useState('');
   const isAdmin = household?.role === 'admin';
-  const copy = async () => {
-    const text = `Sumate a "${household.name}" en Control con este código: ${household.invite_code}`;
-    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(household.invite_code); showToast('Código copiado'); } } catch {}
-  };
   return (
     <div className="page">
-      <Topbar title="Hogar" sub="Finanzas compartidas" backTo={null} />
+      <Topbar title="Hogar" sub="Las finanzas de la casa, compartidas" backTo={null} />
       {household && <>
         <div className="hero" style={{ textAlign: 'center' }}>
           <div className="orb" />
           <div className="label">{household.name}</div>
-          <div className="small" style={{ opacity: .75, marginTop: 10 }}>Código para invitar</div>
+          <div className="small" style={{ opacity: .75, marginTop: 10 }}>Código del hogar</div>
           <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: '.2em', margin: '4px 0 12px' }}>{household.invite_code}</div>
           <div className="row" style={{ justifyContent: 'center' }}>
-            <button className="btn sm" style={{ background: 'rgba(255,255,255,.15)', color: '#fff', border: 0 }} onClick={copy}><Share2 size={15} /> Compartir</button>
             {isAdmin && <button className="btn sm" style={{ background: 'rgba(255,255,255,.15)', color: '#fff', border: 0 }} onClick={async () => { await backend.regenCode(household.id); await loadHouseholds(); showToast('Nuevo código generado'); }}><RefreshCw size={15} /> Nuevo código</button>}
           </div>
           <div className="tiny" style={{ opacity: .7, marginTop: 12 }}>Quien se una ve todos los movimientos compartidos. Los gastos marcados como privados solo los ve quien los cargó.</div>
         </div>
+        <div className="section-title"><h3>Invitar a mi pareja o familia</h3></div>
+        <InviteActions household={household} />
         <div className="section-title"><h3>Miembros ({members.length})</h3></div>
         <div className="list">
           {members.map(m => (
@@ -104,7 +104,7 @@ export function Household() {
         </div>
         {isAdmin && <div className="mt12"><button className="btn block" onClick={() => { setVal(household.name); setSheet('rename'); }}>Cambiar nombre</button></div>}
       </>}
-      <div className="section-title"><h3>Mis finanzas</h3></div>
+      <div className="section-title"><h3>Mis hogares</h3></div>
       <div className="list">
         {households.map(h => (
           <button key={h.id} className="item" onClick={() => setHhId(h.id)}>
@@ -114,15 +114,15 @@ export function Household() {
         ))}
       </div>
       <div className="grid2 mt12">
-        <button className="btn" onClick={() => { setVal(''); setSheet('create'); }}><Plus size={16} /> Crear otra</button>
+        <button className="btn" onClick={() => { setVal(''); setSheet('create'); }}><Plus size={16} /> Crear otro hogar</button>
         <button className="btn" onClick={() => { setVal(''); setSheet('join'); }}>Unirme con código</button>
       </div>
       {household && members.length > 1 && <button className="btn ghost block mt12" style={{ color: 'var(--crit)' }} onClick={async () => {
         if (await confirm({ title: `¿Salir de "${household.name}"?`, text: 'Dejás de ver sus datos. Podés volver con el código.', ok: 'Salir', danger: true })) { await backend.removeMember(household.id, user.id); await loadHouseholds(); }
-      }}>Salir de esta finanza</button>}
+      }}>Salir de este hogar</button>}
 
-      <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet === 'create' ? 'Nueva finanza' : sheet === 'join' ? 'Unirme a una finanza' : 'Cambiar nombre'}>
-        <Field hint={sheet === 'create' ? 'Ej: Personal, Casa de la playa. Cada finanza tiene sus propios movimientos y miembros.' : null}>
+      <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet === 'create' ? 'Nuevo hogar' : sheet === 'join' ? 'Unirme a un hogar' : 'Cambiar nombre'}>
+        <Field hint={sheet === 'create' ? 'Ej: Personal, Casa de la playa. Cada hogar tiene sus propios movimientos y miembros.' : null}>
           <input className="input" value={val} onChange={e => setVal(sheet === 'join' ? e.target.value.toUpperCase() : e.target.value)} placeholder={sheet === 'join' ? 'Código' : 'Nombre'} autoFocus />
         </Field>
         <button className="btn primary block" onClick={async () => {
@@ -155,6 +155,19 @@ export function Profile() {
       <div className="footer-bar"><button className="btn primary block" onClick={async () => { await updateProfile({ name: f.name.trim() || profile.name, avatar: f.avatar, color: f.color }); showToast('Perfil guardado'); history.back(); }}>Guardar</button></div>
     </div>
   );
+}
+
+function WidgetSettings() {
+  const { refreshWidgets, showToast } = useStore();
+  const [hide, setHide] = useState(widgetHidden());
+  return <>
+    <div className="section-title"><h3>📱 Widgets</h3></div>
+    <div className="card">
+      <div className="row"><div className="grow"><div className="bold">Ocultar montos en los widgets</div><div className="small muted">Muestran "$ ••••" en la pantalla de inicio del celular.</div></div>
+        <Toggle on={hide} onChange={(v) => { setHide(v); setWidgetHidden(v); refreshWidgets(); showToast(v ? 'Montos ocultos en los widgets' : 'Montos visibles en los widgets'); }} label="Ocultar montos" /></div>
+      <div className="small muted mt12">Para agregarlos: mantené apretado un espacio vacío de la pantalla de inicio → <b>Widgets</b> → <b>Control</b>. Hay 4: Resumen del mes, Próximos vencimientos, Carga rápida y La casa.</div>
+    </div>
+  </>;
 }
 
 export function Settings() {
@@ -209,6 +222,8 @@ export function Settings() {
           <Toggle on={settings.notifications !== false} onChange={async (v) => { if (v) await requestNotifPermission(); updateSettings({ notifications: v }); }} label="Notificaciones" /></div>
         <button className="btn sm mt12" onClick={async () => showToast((await requestNotifPermission()) ? 'Notificaciones activadas' : 'El navegador no dio permiso', 'ok')}><Bell size={14} /> Pedir permiso</button>
       </div>
+
+      {widgetsAvailable() && <WidgetSettings />}
 
       <div className="section-title"><h3>☁️ Nube y sincronización</h3></div>
       <div className="card">

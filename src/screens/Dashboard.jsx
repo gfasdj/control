@@ -8,6 +8,9 @@ import { monthTotals, byCategory, monthlySeries, futureCommitments, investmentVa
 import { toARS } from '../lib/rates.js';
 import { currentMonth, fmtMoney, monthName, relDay, sum, daysUntil, cls } from '../lib/util.js';
 import { investType, DOLAR_TYPES } from '../lib/defaults.js';
+import { InviteSheet } from '../components/Invite.jsx';
+import { UserPlus } from 'lucide-react';
+import { HomeCostCard } from './Casa.jsx';
 import { go } from '../router.js';
 
 export function AlertCard({ a, onDismiss }) {
@@ -29,6 +32,7 @@ export default function Dashboard() {
   const s = useStore();
   const { profile, household, members, movs, cats, catById, alerts, dues, investments, assets, vehicles, goals, rate, rates, settings, updateSettings, dismissAlert, scope, user } = s;
   const [mk, setMk] = useState(currentMonth());
+  const [inviteOpen, setInviteOpen] = useState(false);
   const mode = settings.dashboard || 'resumido';
 
   const t = useMemo(() => monthTotals(movs, mk, rate), [movs, mk, rate]);
@@ -55,7 +59,9 @@ export default function Dashboard() {
           <div className="sub">{greeting},</div>
           <h1 className="ellipsis" style={{ fontSize: 20 }}>{profile?.name}</h1>
         </div>
-        {members.length > 1 && <button className="avatar-stack" onClick={() => go('hogar')} aria-label="Hogar">{members.slice(0, 3).map(m => <Avatar key={m.user_id} avatar={m.profile?.avatar} name={m.profile?.name} color={m.profile?.color} size={28} />)}</button>}
+        {members.length > 1
+          ? <button className="avatar-stack" onClick={() => go('hogar')} aria-label="Hogar">{members.slice(0, 3).map(m => <Avatar key={m.user_id} avatar={m.profile?.avatar} name={m.profile?.name} color={m.profile?.color} size={28} />)}</button>
+          : <button className="icon-btn" onClick={() => setInviteOpen(true)} aria-label="Invitar a mi hogar" title="Invitar a mi hogar"><UserPlus size={19} /></button>}
         <button className="icon-btn" onClick={() => go('avisos')} aria-label="Avisos"><Bell size={20} />{alerts.length > 0 && <span className="badge">{alerts.length}</span>}</button>
       </div>
 
@@ -85,6 +91,18 @@ export default function Dashboard() {
           {alerts.slice(0, 5).map(a => <AlertCard key={a.id} a={a} onDismiss={dismissAlert} />)}
         </div>
       )}
+
+      {members.length === 1 && (
+        <div className="card row mt16 invite-card" style={{ gap: 14 }}>
+          <div style={{ fontSize: 30 }}>👫</div>
+          <div className="grow">
+            <div className="bold">Sumá a tu pareja o familia</div>
+            <div className="small muted">Mandale una invitación por WhatsApp y llevan juntos los gastos e ingresos de {household?.name}.</div>
+          </div>
+          <button className="btn primary sm" onClick={() => setInviteOpen(true)}><UserPlus size={16} /> Invitar</button>
+        </div>
+      )}
+      <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} />
 
       {!hasData && (
         <div className="card mt16">
@@ -116,6 +134,8 @@ export default function Dashboard() {
             </div>
           </div>
         )}
+
+        <HomeCostCard mk={mk} />
 
         <div>
           <div className="section-title"><h3>Patrimonio</h3><button onClick={() => go('patrimonio')}>Detalle</button></div>

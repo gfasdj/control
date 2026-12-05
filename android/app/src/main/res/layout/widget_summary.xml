@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:clipToOutline="true">
+
+    <ImageView android:layout_width="170dp" android:layout_height="170dp" android:layout_gravity="top|end"
+        android:layout_marginTop="-70dp" android:layout_marginEnd="-50dp" android:src="@drawable/widget_glow" />
+    <ImageView android:layout_width="150dp" android:layout_height="150dp" android:layout_gravity="bottom|start"
+        android:layout_marginBottom="-70dp" android:layout_marginStart="-40dp" android:src="@drawable/widget_glow2" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="14dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:layout_width="18dp" android:layout_height="18dp" android:background="@drawable/widget_logo"
+                android:gravity="center" android:text="◔" android:textColor="#FFFFFF" android:textSize="11sp" />
+            <TextView android:id="@+id/w_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="8dp" android:ellipsize="end" android:maxLines="1"
+                android:text="The Mandy house · Diciembre" android:textColor="#B8C3D1" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/w_updated" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Act. 12:30" android:textColor="#6B7A8F" android:textSize="10sp" />
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="Balance del mes" android:textColor="#9AA7B8" android:textSize="11sp" />
+                <TextView android:id="@+id/w_balance" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:maxLines="1" android:text="+$ 1.912.321" android:textColor="#EEF2F7" android:textSize="26sp"
+                    android:fontFamily="sans-serif-black" android:letterSpacing="-0.03" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView android:id="@+id/w_add_expense" android:layout_width="86dp" android:layout_height="30dp"
+                    android:background="@drawable/widget_btn" android:gravity="center" android:text="＋ Gasto"
+                    android:textColor="#052E24" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/w_add_income" android:layout_width="86dp" android:layout_height="30dp" android:layout_marginTop="6dp"
+                    android:background="@drawable/widget_btn_dark" android:gravity="center" android:text="＋ Ingreso"
+                    android:textColor="#EEF2F7" android:textSize="12sp" android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:background="@drawable/widget_chip" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="6dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="↗ Ingresos" android:textColor="#9AA7B8" android:textSize="10sp" />
+                <TextView android:id="@+id/w_income" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                    android:text="$ 3.080.000" android:textColor="#34D399" android:textSize="14sp" android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp"
+                android:background="@drawable/widget_chip" android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="6dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="↘ Gastos" android:textColor="#9AA7B8" android:textSize="10sp" />
+                <TextView android:id="@+id/w_expense" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                    android:text="$ 935.362" android:textColor="#F87171" android:textSize="14sp" android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:clipToOutline="true">
+
+    <ImageView android:layout_width="160dp" android:layout_height="160dp" android:layout_gravity="top|end"
+        android:layout_marginTop="-70dp" android:layout_marginEnd="-50dp" android:src="@drawable/widget_glow2" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:text="📅  Próximos vencimientos" android:textColor="#EEF2F7" android:textSize="14sp" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/w_add" android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/widget_btn"
+                android:gravity="center" android:text="＋" android:textColor="#052E24" android:textSize="16sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+        <TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+            android:gravity="center" android:text="No hay vencimientos próximos 🎉" android:textColor="#9AA7B8" android:textSize="12sp" android:visibility="gone" />
+
+        <LinearLayout android:id="@+id/w_due1" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:background="@drawable/widget_chip" android:gravity="center_vertical"
+            android:orientation="horizontal" android:paddingHorizontal="10dp" android:paddingVertical="6dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w_due1_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+                    android:text="🏠  Alquiler" android:textColor="#EEF2F7" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/w_due1_when" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                    android:text="en 2 días" android:textColor="#FBBF24" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/w_due1_amount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                android:text="$ 495.000" android:textColor="#EEF2F7" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_due2" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:background="@drawable/widget_chip" android:gravity="center_vertical"
+            android:orientation="horizontal" android:paddingHorizontal="10dp" android:paddingVertical="6dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w_due2_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+                    android:text="💡  Luz" android:textColor="#EEF2F7" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/w_due2_when" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                    android:text="Vencido" android:textColor="#F87171" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/w_due2_amount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                android:text="$ 33.000" android:textColor="#EEF2F7" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_due3" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:background="@drawable/widget_chip" android:gravity="center_vertical"
+            android:orientation="horizontal" android:paddingHorizontal="10dp" android:paddingVertical="6dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w_due3_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+                    android:text="🏢  Expensas" android:textColor="#EEF2F7" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/w_due3_when" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                    android:text="14 dic" android:textColor="#9AA7B8" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/w_due3_amount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                android:text="$ 85.000" android:textColor="#EEF2F7" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_due4" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:background="@drawable/widget_chip" android:gravity="center_vertical"
+            android:orientation="horizontal" android:paddingHorizontal="10dp" android:paddingVertical="6dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/w_due4_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+                    android:text="📶  Internet" android:textColor="#EEF2F7" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+                <TextView android:id="@+id/w_due4_when" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                    android:text="17 dic" android:textColor="#9AA7B8" android:textSize="11sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/w_due4_amount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1"
+                android:text="$ 28.000" android:textColor="#EEF2F7" android:textSize="13sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

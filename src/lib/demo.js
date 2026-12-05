@@ -2,6 +2,7 @@
 import { set } from 'idb-keyval';
 import { uid } from './util.js';
 import { DEFAULT_EXPENSE_CATS, DEFAULT_INCOME_CATS, DEFAULT_ASSET_CATS } from './defaults.js';
+import { HOME_CATS } from './home.js';
 
 async function hash(s) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('control:' + s));
@@ -29,7 +30,9 @@ export async function loadDemo() {
   };
   const cat = {};
   const mk = (type, list) => list.forEach((c, i) => { cat[c.name] = add('category', { ...c, type, order: i }); });
-  mk('gasto', DEFAULT_EXPENSE_CATS); mk('ingreso', DEFAULT_INCOME_CATS); mk('bien', DEFAULT_ASSET_CATS);
+  const exp = DEFAULT_EXPENSE_CATS.map(c => { const h = HOME_CATS.find(x => x.name === c.name); return h ? { ...c, ...h } : c; });
+  HOME_CATS.forEach(h => { if (!exp.some(c => c.name === h.name)) exp.push(h); });
+  mk('gasto', exp); mk('ingreso', DEFAULT_INCOME_CATS); mk('bien', DEFAULT_ASSET_CATS);
   recs[cat['Comida pedida']].data.budget = 90000;
   recs[cat['Videojuegos']].data.budget = 60000;
   recs[cat['Supermercado']].data.budget = 450000;
@@ -71,6 +74,15 @@ export async function loadDemo() {
   mov({ type: 'gasto', amount: 360000, date: ym(0) + '-02', categoryId: cat['Ropa'], note: 'Campera', method: 'credito', cuotas: 3, firstInstallment: ym(-1), userId: B });
   add('movement', { type: 'gasto', amount: 40, currency: 'USD', rate: 1200, date: ym(0) + '-03', categoryId: cat['Videojuegos'], note: 'Steam (privado)', method: 'credito', cuotas: 1, userId: A, attachments: [] }, { priv: true });
 
+  const start = (() => { const d = new Date(now.getFullYear() - 1, now.getMonth() - 2, 1); return iso(d); })();
+  const end = (() => { const d = new Date(now.getFullYear() + 1, now.getMonth() - 2, 1); return iso(d); })();
+  add('home', { name: 'Depto de la calle San Martín', address: 'San Martín 1234, 3°B', type: 'alquiler', rentAmount: 495000, currency: 'ARS', payDay: 10,
+    contractStart: start, contractEnd: end, adjustEvery: 3, adjustIndex: 'ICL', deposit: 420000, depositCurrency: 'ARS', agency: 'Inmobiliaria Centro', contact: '379 400-0000',
+    rentHistory: [{ date: start, amount: 380000 }, { date: ym(9) + '-01', amount: 420000 }, { date: ym(6) + '-01', amount: 452000 }, { date: ym(3) + '-01', amount: 495000 }], attachments: [] });
+  mov({ type: 'gasto', amount: 120000, date: ym(2) + '-08', categoryId: cat['Expensas extraordinarias'], note: 'Arreglo del ascensor', method: 'transferencia', userId: B }, B);
+  mov({ type: 'gasto', amount: 45000, date: ym(1) + '-15', categoryId: cat['Arreglos y mantenimiento'], note: 'Plomero (pérdida baño)', method: 'efectivo', userId: A });
+  mov({ type: 'gasto', amount: 28000, date: ym(0) + '-03', categoryId: cat['Arreglos y mantenimiento'], note: 'Cerrajero', method: 'efectivo', userId: A });
+  for (let b = 5; b >= 0; b--) { const m = ym(b); if (b > 0 || now.getDate() >= 11) mov({ type: 'gasto', amount: 14000 + b * 500, date: m + '-11', categoryId: cat['Agua'], note: 'Aguas', userId: B }, B); }
   add('due', { name: 'Alquiler', amount: 495000, currency: 'ARS', categoryId: cat['Alquiler'], nextDate: day(2), day: Number(day(2).slice(8)), recurrence: 'mensual', remindDays: 3 });
   add('due', { name: 'Expensas', amount: 85000, currency: 'ARS', categoryId: cat['Expensas'], nextDate: day(9), day: Number(day(9).slice(8)), recurrence: 'mensual', remindDays: 5 });
   add('due', { name: 'Luz', amount: 33000, currency: 'ARS', categoryId: cat['Luz'], nextDate: day(-1), day: Number(day(-1).slice(8)), recurrence: 'bimestral', remindDays: 3 });

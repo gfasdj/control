@@ -5,13 +5,14 @@ import { Field, Seg } from '../components/ui.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { AvatarEditor } from '../components/AvatarEditor.jsx';
 import { randomAvatar, USER_COLORS } from '../lib/defaults.js';
-import { getCloudConfig, setMode } from '../lib/config.js';
+import { getCloudConfig, setMode, getPendingInvite } from '../lib/config.js';
 import { cls } from '../lib/util.js';
 import { loadDemo } from '../lib/demo.js';
 
 export default function Auth() {
   const { backend, switchBackend, showToast } = useStore();
-  const [mode, setModeState] = useState('login');
+  const invite = getPendingInvite();
+  const [mode, setModeState] = useState(invite ? 'signup' : 'login');
   const [step, setStep] = useState(1);
   const [f, setF] = useState({ email: '', password: '', name: '', avatar: randomAvatar(Math.random()), color: USER_COLORS[0] });
   const [busy, setBusy] = useState(false);
@@ -76,6 +77,12 @@ export default function Auth() {
           <div className="logo"><Wallet size={38} color="#fff" /></div>
           <h1>Control</h1>
           <p className="tagline">Tus finanzas y las de tu casa, en un solo lugar.</p>
+          {invite && (
+            <div className="card row" style={{ marginBottom: 16, borderColor: 'var(--accent)', background: 'var(--accent-soft)' }}>
+              <div style={{ fontSize: 26 }}>🏠</div>
+              <div className="grow small"><b>Te invitaron a un hogar.</b><br />Creá tu cuenta (o ingresá si ya tenés) y entrás directo.</div>
+            </div>
+          )}
 
           {mode === 'login' && backend.mode === 'local' && localUsers.length > 0 && (
             <div className="mt8" style={{ marginBottom: 14 }}>

@@ -3,6 +3,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { parseISO } from './util.js';
+import { nextAdjustment } from './home.js';
 
 const native = () => Capacitor.isNativePlatform();
 const SEEN = 'control.notified';
@@ -30,7 +31,7 @@ export function notifyNew(alerts) {
 }
 
 // Programa recordatorios futuros (solo APK): vencimientos y fechas de vehículos, a las 9 de la mañana.
-export async function scheduleDueNotifications(dues, vehicles) {
+export async function scheduleDueNotifications(dues, vehicles, homes = []) {
   if (!native()) return;
   try {
     const perm = await LocalNotifications.checkPermissions();
@@ -45,14 +46,19 @@ export async function scheduleDueNotifications(dues, vehicles) {
       if (d.active === false || !d.nextDate) continue;
       const before = Number(d.remindDays) || 3;
       [[before, `${d.name} vence en ${before} días`], [0, `${d.name} vence hoy`]].forEach(([b, title]) => {
-        const when = at(d.nextDate, b); if (when > now && id < 99000) list.push({ id: id++, title, body: 'Abrí Control para marcarlo como pagado.', schedule: { at: when } });
+        const when = at(d.nextDate, b); if (when > now && id < 99000) list.push({ id: id++, title, body: `${d.amount ? 'Monto aprox. $ ' + Number(d.amount).toLocaleString('es-AR') + ' · ' : ''}Abrí Control para marcarlo como pagado.`, schedule: { at: when, allowWhileIdle: true } });
       });
     }
     for (const v of vehicles) {
       [['insuranceDue', 'el seguro'], ['vtvDue', 'la VTV'], ['patenteDue', 'la patente']].forEach(([k, label]) => {
         if (!v[k]) return;
-        const when = at(v[k], 7); if (when > now) list.push({ id: id++, title: `${v.name}: ${label} vence en 7 días`, body: 'Agendalo en Control.', schedule: { at: when } });
+        const when = at(v[k], 7); if (when > now) list.push({ id: id++, title: `${v.name}: ${label} vence en 7 días`, body: 'Agendalo en Control.', schedule: { at: when, allowWhileIdle: true } });
       });
+    }
+    for (const h of homes) {
+      const adj = nextAdjustment(h);
+      if (adj) { const when = at(adj.date, 7); if (when > now) list.push({ id: id++, title: 'Aumento del alquiler en 7 días', body: 'Cuando sepas el monto nuevo, registralo en Control → Casa.', schedule: { at: when, allowWhileIdle: true } }); }
+      if (h.contractEnd) [60, 30].forEach(b => { const when = at(h.contractEnd, b); if (when > now) list.push({ id: id++, title: `El contrato de alquiler termina en ${b} días`, body: 'Buen momento para hablar la renovación.', schedule: { at: when, allowWhileIdle: true } }); });
     }
     if (list.length) await LocalNotifications.schedule({ notifications: list.slice(0, 60) });
   } catch {}

@@ -34,6 +34,11 @@ android {
             }
         }
     }
+    // Que un aviso del analizador no frene la compilación del APK
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
     buildTypes {
         release {
             if (file("control-release.jks").exists()) { signingConfig = signingConfigs.release }

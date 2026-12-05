@@ -1,5 +1,6 @@
 import { addMonths, currentMonth, monthKey, monthDiff, daysInMonth, todayISO, daysUntil, sum, parseISO, fmtMoney } from './util.js';
 import { toARS } from './rates.js';
+import { nextAdjustment, contractProgress } from './home.js';
 
 // ---------- Movimientos y cuotas ----------
 export const isInstallments = (m) => m.type === 'gasto' && Number(m.cuotas) > 1;
@@ -136,7 +137,7 @@ export function advanceDue(d, movementId) {
 }
 
 // ---------- Avisos ----------
-export function computeAlerts({ movs, cats, dues, vehicles, investments, rate, catById }) {
+export function computeAlerts({ movs, cats, dues, vehicles, investments, homes = [], rate, catById }) {
   const alerts = [];
   const cm = currentMonth();
   const day = Number(todayISO().slice(8, 10));
@@ -210,6 +211,18 @@ export function computeAlerts({ movs, cats, dues, vehicles, investments, rate, c
     if (n <= 3) alerts.push({ id: `pf-${inv.id}`, level: 'info', icon: '🏦',
       title: n < 0 ? `Plazo fijo terminado: ${inv.name || 'sin nombre'}` : `Plazo fijo vence ${n === 0 ? 'hoy' : `en ${n} días`}`,
       text: `Cobrás ${fmtMoney(plazoFijoFinal(inv), inv.currency)}. ¿Renovás?`, go: { screen: 'inversion', id: inv.id } });
+  }
+
+  // Casa: aumento de alquiler y fin del contrato
+  for (const h of homes) {
+    const adj = nextAdjustment(h);
+    if (adj && adj.days <= 15) alerts.push({ id: `adj-${h.id}-${adj.date}`, level: adj.days <= 5 ? 'warning' : 'info', icon: '📈',
+      title: `Aumento del alquiler ${adj.days === 0 ? 'hoy' : `en ${adj.days} días`}`,
+      text: `${h.adjustIndex === 'fijo' && h.adjustPct ? `Sube ${h.adjustPct}%` : `Ajusta por ${h.adjustIndex || 'índice'}`}. Cuando sepas el monto nuevo, registralo en Casa.`, go: { screen: 'casa' } });
+    const cp = contractProgress(h);
+    if (cp && cp.daysLeft <= 90) alerts.push({ id: `end-${h.id}-${h.contractEnd}`, level: cp.daysLeft <= 30 ? 'warning' : 'info', icon: '📄',
+      title: cp.daysLeft < 0 ? 'El contrato de alquiler venció' : `El contrato de alquiler termina en ${cp.daysLeft} días`,
+      text: 'Es buen momento para hablar la renovación o buscar opciones.', go: { screen: 'casa' } });
   }
 
   // Cuotas del próximo mes

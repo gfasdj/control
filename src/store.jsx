@@ -4,7 +4,11 @@ import { uid } from './lib/util.js';
 import { cachedRates, fetchRates, usdRate } from './lib/rates.js';
 import { DEFAULT_EXPENSE_CATS, DEFAULT_INCOME_CATS, DEFAULT_ASSET_CATS } from './lib/defaults.js';
 import { computeAlerts } from './lib/analytics.js';
-import { notifyNew, scheduleDueNotifications } from './lib/notify.js';
+import { notifyNew, scheduleDueNotifications, requestNotifPermission } from './lib/notify.js';
+import { buildSnapshot, pushWidgets, widgetsAvailable } from './lib/widgets.js';
+import { Capacitor } from '@capacitor/core';
+import { getPendingInvite, clearPendingInvite } from './lib/config.js';
+import { HOME_CATS, matchHomeCat } from './lib/home.js';
 
 const Ctx = createContext(null);
 // Se lee al cargar, antes de que Supabase limpie la dirección del link del email
@@ -69,7 +73,21 @@ export function StoreProvider({ children }) {
       try { [p] = await backend.getProfiles([user.id]); }
       catch (e) { showToast('No se pudo leer tu perfil: ' + e.message, 'error'); }
       setProfile(p || { id: user.id, name: user.email.split('@')[0], settings: {} });
-      await loadHouseholds();
+      const list = await loadHouseholds();
+      // Si entró con un link de invitación, se une solo al hogar
+      const code = getPendingInvite();
+      if (code) {
+        clearPendingInvite();
+        try {
+          const id = await backend.joinHousehold(code);
+          const updated = await loadHouseholds();
+          setHhId(id);
+          const h = updated.find(x => x.id === id);
+          const already = list.some(x => x.id === id);
+          showToast(already ? `Ya sos parte de ${h?.name || 'este hogar'}` : `¡Te uniste a ${h?.name || 'el hogar'}!`);
+        } catch (e) { showToast('No se pudo usar la invitación: ' + e.message, 'error'); }
+        history.replaceState(null, '', '#/inicio');
+      }
     })().catch(e => { showToast(e.message, 'error'); setProfile(pr => pr || { id: user.id, name: user.email.split('@')[0], settings: {} }); });
   }, [user, backend, loadHouseholds, showToast]);
 
@@ -116,7 +134,7 @@ export function StoreProvider({ children }) {
     return {
       cats, catById, allMovs,
       dues: by('due').sort((a, b) => (a.nextDate || '').localeCompare(b.nextDate || '')),
-      vehicles: by('vehicle'), assets: by('asset'), investments: by('investment'), goals: by('goal'),
+      vehicles: by('vehicle'), assets: by('asset'), investments: by('investment'), goals: by('goal'), homes: by('home'),
     };
   }, [records]);
 
@@ -125,7 +143,7 @@ export function StoreProvider({ children }) {
 
   const alerts = useMemo(() => {
     if (!records.length) return [];
-    return computeAlerts({ movs, cats: data.cats, dues: data.dues, vehicles: data.vehicles, investments: data.investments, rate, catById: data.catById });
+    return computeAlerts({ movs, cats: data.cats, dues: data.dues, vehicles: data.vehicles, investments: data.investments, homes: data.homes, rate, catById: data.catById });
   }, [movs, data, rate, records.length]);
 
   const [dismissed, setDismissed] = useState(() => { try { return JSON.parse(localStorage.getItem('control.dismissed') || '[]'); } catch { return []; } });
@@ -133,7 +151,30 @@ export function StoreProvider({ children }) {
   const dismissAlert = (id) => { const d = [...dismissed, id].slice(-300); setDismissed(d); localStorage.setItem('control.dismissed', JSON.stringify(d)); };
 
   useEffect(() => { if (visibleAlerts.length && settings.notifications !== false) notifyNew(visibleAlerts); }, [visibleAlerts, settings.notifications]);
-  useEffect(() => { if (settings.notifications !== false) scheduleDueNotifications(data.dues, data.vehicles); }, [data.dues, data.vehicles, settings.notifications]);
+  // Notificaciones programadas (APK). La primera vez pide el permiso solo.
+  const [notifReady, setNotifReady] = useState(0);
+  useEffect(() => {
+    if (!user || !Capacitor.isNativePlatform() || settings.notifications === false) return;
+    if (localStorage.getItem('control.notifAsked')) return;
+    localStorage.setItem('control.notifAsked', '1');
+    requestNotifPermission().then(() => setNotifReady(n => n + 1));
+  }, [user, settings.notifications]);
+  useEffect(() => { if (settings.notifications !== false) scheduleDueNotifications(data.dues, data.vehicles, data.homes); }, [data.dues, data.vehicles, data.homes, settings.notifications, notifReady]);
+
+  // Widgets de Android: se actualizan cuando cambian los datos
+  const [widgetTick, setWidgetTick] = useState(0);
+  useEffect(() => {
+    if (!widgetsAvailable()) return;
+    if (!user) { pushWidgets({ ready: false }); return; }
+    if (!hhId || loading) return;
+    const t = setTimeout(() => pushWidgets(buildSnapshot({ household: households.find(h => h.id === hhId), movs: data.allMovs, dues: data.dues, homes: data.homes, cats: data.cats, catById: data.catById, rate })), 800);
+    return () => clearTimeout(t);
+  }, [user, hhId, loading, data, households, rate, widgetTick]);
+  useEffect(() => {
+    const f = () => document.visibilityState === 'visible' && setWidgetTick(n => n + 1);
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
 
   // ---- Acciones
   const memberById = useMemo(() => Object.fromEntries(members.map(m => [m.user_id, { ...m.profile, role: m.role, id: m.user_id }])), [members]);
@@ -163,8 +204,27 @@ export function StoreProvider({ children }) {
 
   const seedHousehold = useCallback(async (id) => {
     const mk = (type, list) => list.map((c, i) => ({ id: uid(), household_id: id, kind: 'category', owner_id: user.id, private: false, data: { ...c, type, order: i } }));
-    await backend.upsertMany([...mk('gasto', DEFAULT_EXPENSE_CATS), ...mk('ingreso', DEFAULT_INCOME_CATS), ...mk('bien', DEFAULT_ASSET_CATS)]);
+    // Gastos: las de siempre + las de la casa (marcadas con su grupo)
+    const exp = DEFAULT_EXPENSE_CATS.map(c => { const h = HOME_CATS.find(x => x.name === c.name); return h ? { ...c, ...h } : c; });
+    HOME_CATS.forEach(h => { if (!exp.some(c => c.name === h.name)) exp.push(h); });
+    await backend.upsertMany([...mk('gasto', exp), ...mk('ingreso', DEFAULT_INCOME_CATS), ...mk('bien', DEFAULT_ASSET_CATS)]);
   }, [backend, user]);
+
+  // Hogares creados antes de la sección Casa: completar sus categorías de la vivienda (una sola vez)
+  const homeChecked = useRef({});
+  useEffect(() => {
+    if (!hhId || !user || loading || !data.cats.length || homeChecked.current[hhId]) return;
+    homeChecked.current[hhId] = true;
+    const now = new Date().toISOString();
+    const fixes = [];
+    HOME_CATS.forEach((h, i) => {
+      const ex = matchHomeCat(data.cats, h);
+      const raw = ex && records.find(r => r.id === ex.id);
+      if (raw && !raw.data.homeGroup) fixes.push({ ...raw, data: { ...raw.data, homeGroup: h.homeGroup, ...(h.expensas ? { expensas: h.expensas } : {}) } });
+      else if (!ex) fixes.push({ id: uid(), household_id: hhId, kind: 'category', owner_id: user.id, private: false, data: { ...h, type: 'gasto', order: 100 + i }, created_at: now });
+    });
+    if (fixes.length) backend.upsertMany(fixes).then(loadRecords).catch(() => { homeChecked.current[hhId] = false; });
+  }, [hhId, user, loading, data.cats, records, backend, loadRecords]);
 
   const createHousehold = useCallback(async (name) => {
     const id = await backend.createHousehold(name);
@@ -193,7 +253,7 @@ export function StoreProvider({ children }) {
     backend, user, profile, households, hhId, setHhId, household: households.find(h => h.id === hhId), members, memberById,
     records, loading, rates, rate, settings, scope, movs, ...data, alerts: visibleAlerts, allAlerts: alerts, dismissAlert,
     save, remove, createHousehold, joinHousehold, loadHouseholds, loadRecords, updateProfile, updateSettings, switchBackend,
-    toast, showToast, online, recovery, setRecovery,
+    toast, showToast, online, recovery, setRecovery, refreshWidgets: () => setWidgetTick(n => n + 1),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

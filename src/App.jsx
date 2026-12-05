@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Home, ListOrdered, Plus, Landmark, Menu, CheckCircle2, AlertCircle, Wallet, CalendarClock, CreditCard, Bell, Tags, Users, Settings as SettingsIcon } from 'lucide-react';
+import { Home, ListOrdered, Plus, Landmark, Menu, CheckCircle2, AlertCircle, Wallet, CalendarClock, CreditCard, Bell, Tags, Users, Settings as SettingsIcon, House } from 'lucide-react';
 import { useStore } from './store.jsx';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { consumeWidgetRoute } from './lib/widgets.js';
 import { useRoute, go } from './router.js';
 import { Sheet } from './components/ui.jsx';
 import Auth from './screens/Auth.jsx';
@@ -14,15 +15,17 @@ import { VehicleDetail, VehicleForm } from './screens/Vehicles.jsx';
 import { Dues, Cuotas } from './screens/Dues.jsx';
 import { Categories, CategoryDetail } from './screens/Categories.jsx';
 import { More, Alerts, Household, Profile, Settings } from './screens/Account.jsx';
+import Casa, { HomeForm } from './screens/Casa.jsx';
 
 const ROUTES = {
   inicio: Dashboard, movimientos: Movements, nuevo: Entry, patrimonio: Patrimonio,
   inversion: InvestmentForm, bien: AssetForm, vehiculo: VehicleDetail, 'vehiculo-editar': VehicleForm,
   vencimientos: Dues, cuotas: Cuotas, categorias: Categories, categoria: CategoryDetail,
+  casa: Casa, 'casa-editar': HomeForm,
   mas: More, avisos: Alerts, hogar: Household, perfil: Profile, ajustes: Settings,
 };
 const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
-const NO_NAV = ['nuevo', 'inversion', 'bien', 'vehiculo-editar', 'perfil'];
+const NO_NAV = ['nuevo', 'inversion', 'bien', 'vehiculo-editar', 'perfil', 'casa-editar'];
 const TAB_OF = { inicio: 'inicio', movimientos: 'movimientos', patrimonio: 'patrimonio', inversion: 'patrimonio', bien: 'patrimonio', vehiculo: 'patrimonio' };
 
 function useTheme(theme) {
@@ -47,13 +50,30 @@ export default function App() {
   const [quick, setQuick] = useState(false);
   useTheme(settings.theme);
 
+  // Al tocar un widget de Android, la app abre en la pantalla elegida
+  useEffect(() => {
+    if (!user || !hhId) return;
+    const run = async () => {
+      const r = await consumeWidgetRoute();
+      if (!r) return;
+      if (r === 'nafta') { if (vehicles.length) go('nuevo', { vehiculo: vehicles[0].id }); else go('vehiculo-editar'); return; }
+      const [s, q] = r.split('?');
+      go(s, Object.fromEntries(new URLSearchParams(q || '')));
+    };
+    window.__controlRoute = run;
+    run();
+    const f = () => document.visibilityState === 'visible' && run();
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, [user, hhId, vehicles]);
+
   let body;
   if (user === undefined || (user && !profile)) body = <div className="loader" />;
   else if (!user) body = <Auth />;
   else if (!households.length || !hhId) body = <Onboarding />;
   else {
     const Screen = ROUTES[screen] || Dashboard;
-    const tab = TAB_OF[screen] || (['mas', 'avisos', 'hogar', 'ajustes', 'vencimientos', 'cuotas', 'categorias', 'categoria'].includes(screen) ? 'mas' : 'inicio');
+    const tab = TAB_OF[screen] || (['mas', 'avisos', 'hogar', 'ajustes', 'vencimientos', 'cuotas', 'categorias', 'categoria', 'casa', 'casa-editar'].includes(screen) ? 'mas' : 'inicio');
     body = <>
       <Screen key={screen + JSON.stringify(params)} params={params} />
       {(
@@ -65,6 +85,7 @@ export default function App() {
           <button className={tab === 'patrimonio' ? 'on' : ''} onClick={() => go('patrimonio')}><Landmark size={22} />Patrimonio</button>
           <button className={tab === 'mas' ? (screen === 'mas' ? 'on' : 'on-m') : ''} onClick={() => go('mas')}><Menu size={22} />Más</button>
           <div className="side-links">
+            <button className={screen.startsWith('casa') ? 'on' : ''} onClick={() => go('casa')}><House size={20} />Casa</button>
             <button className={screen === 'vencimientos' ? 'on' : ''} onClick={() => go('vencimientos')}><CalendarClock size={20} />Vencimientos</button>
             <button className={screen === 'cuotas' ? 'on' : ''} onClick={() => go('cuotas')}><CreditCard size={20} />Cuotas</button>
             <button className={screen === 'avisos' ? 'on' : ''} onClick={() => go('avisos')}><Bell size={20} />Avisos</button>
@@ -78,6 +99,7 @@ export default function App() {
         <div className="quick-grid">
           {[
             ['💸', 'Gasto', '#f87171', () => go('nuevo', { tipo: 'gasto' })],
+            ['🏠', 'De la casa', '#00a888', () => go('casa')],
             ['💰', 'Ingreso', '#34d399', () => go('nuevo', { tipo: 'ingreso' })],
             ['⛽', 'Nafta', '#d28e05', () => vehicles.length ? go('nuevo', { vehiculo: vehicles[0].id }) : go('vehiculo-editar')],
             ['📈', 'Inversión', '#338ced', () => go('inversion')],

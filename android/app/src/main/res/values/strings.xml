@@ -4,4 +4,8 @@
     <string name="title_activity_main">Control</string>
     <string name="package_name">ar.molina.control</string>
     <string name="custom_url_scheme">ar.molina.control</string>
+    <string name="widget_summary_desc">Balance, ingresos y gastos del mes, con botones para cargar</string>
+    <string name="widget_dues_desc">Lo que vence pronto: alquiler, expensas, servicios</string>
+    <string name="widget_quick_desc">Botones para cargar un gasto, ingreso, nafta o algo de la casa</string>
+    <string name="widget_home_desc">Cuánto va gastado en la casa y el próximo pago</string>
 </resources>
