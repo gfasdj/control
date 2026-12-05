@@ -1,0 +1,103 @@
+import React, { useEffect, useState } from 'react';
+import { Home, ListOrdered, Plus, Landmark, Menu, CheckCircle2, AlertCircle, Wallet, CalendarClock, CreditCard, Bell, Tags, Users, Settings as SettingsIcon } from 'lucide-react';
+import { useStore } from './store.jsx';
+import { useRoute, go } from './router.js';
+import { Sheet } from './components/ui.jsx';
+import Auth from './screens/Auth.jsx';
+import Onboarding from './screens/Onboarding.jsx';
+import Dashboard from './screens/Dashboard.jsx';
+import Movements from './screens/Movements.jsx';
+import Entry from './screens/Entry.jsx';
+import Patrimonio, { InvestmentForm, AssetForm } from './screens/Patrimonio.jsx';
+import { VehicleDetail, VehicleForm } from './screens/Vehicles.jsx';
+import { Dues, Cuotas } from './screens/Dues.jsx';
+import { Categories, CategoryDetail } from './screens/Categories.jsx';
+import { More, Alerts, Household, Profile, Settings } from './screens/Account.jsx';
+
+const ROUTES = {
+  inicio: Dashboard, movimientos: Movements, nuevo: Entry, patrimonio: Patrimonio,
+  inversion: InvestmentForm, bien: AssetForm, vehiculo: VehicleDetail, 'vehiculo-editar': VehicleForm,
+  vencimientos: Dues, cuotas: Cuotas, categorias: Categories, categoria: CategoryDetail,
+  mas: More, avisos: Alerts, hogar: Household, perfil: Profile, ajustes: Settings,
+};
+const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
+const NO_NAV = ['nuevo', 'inversion', 'bien', 'vehiculo-editar', 'perfil'];
+const TAB_OF = { inicio: 'inicio', movimientos: 'movimientos', patrimonio: 'patrimonio', inversion: 'patrimonio', bien: 'patrimonio', vehiculo: 'patrimonio' };
+
+function useTheme(theme) {
+  useEffect(() => {
+    const apply = () => {
+      const t = theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : theme || 'dark';
+      document.documentElement.dataset.theme = t;
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f3f5f9' : '#0b0f17');
+    };
+    apply();
+    const mq = matchMedia('(prefers-color-scheme: light)'); mq.addEventListener?.('change', apply);
+    return () => mq.removeEventListener?.('change', apply);
+  }, [theme]);
+}
+
+export default function App() {
+  const { user, profile, households, hhId, household, settings, toast, online, vehicles } = useStore();
+  const { screen, params } = useRoute();
+  const [quick, setQuick] = useState(false);
+  useTheme(settings.theme);
+
+  let body;
+  if (user === undefined || (user && !profile)) body = <div className="loader" />;
+  else if (!user) body = <Auth />;
+  else if (!households.length || !hhId) body = <Onboarding />;
+  else {
+    const Screen = ROUTES[screen] || Dashboard;
+    const tab = TAB_OF[screen] || (['mas', 'avisos', 'hogar', 'ajustes', 'vencimientos', 'cuotas', 'categorias', 'categoria'].includes(screen) ? 'mas' : 'inicio');
+    body = <>
+      <Screen key={screen + JSON.stringify(params)} params={params} />
+      {(
+        <nav className={NO_NAV.includes(screen) ? 'nav mobile-hidden' : 'nav'}>
+          <div className="brand"><div className="brand-logo"><Wallet size={20} color="#fff" /></div><div><div className="bold">Control</div><div className="tiny muted ellipsis">{household?.name}</div></div></div>
+          <button className={tab === 'inicio' ? 'on' : ''} onClick={() => go('inicio')}><Home size={22} />Inicio</button>
+          <button className={tab === 'movimientos' ? 'on' : ''} onClick={() => go('movimientos')}><ListOrdered size={22} />Movimientos</button>
+          <button className="fab" aria-label="Cargar" onClick={() => setQuick(true)}><Plus size={28} strokeWidth={2.6} /><span className="fab-label">Cargar</span></button>
+          <button className={tab === 'patrimonio' ? 'on' : ''} onClick={() => go('patrimonio')}><Landmark size={22} />Patrimonio</button>
+          <button className={tab === 'mas' ? (screen === 'mas' ? 'on' : 'on-m') : ''} onClick={() => go('mas')}><Menu size={22} />Más</button>
+          <div className="side-links">
+            <button className={screen === 'vencimientos' ? 'on' : ''} onClick={() => go('vencimientos')}><CalendarClock size={20} />Vencimientos</button>
+            <button className={screen === 'cuotas' ? 'on' : ''} onClick={() => go('cuotas')}><CreditCard size={20} />Cuotas</button>
+            <button className={screen === 'avisos' ? 'on' : ''} onClick={() => go('avisos')}><Bell size={20} />Avisos</button>
+            <button className={screen.startsWith('categ') ? 'on' : ''} onClick={() => go('categorias')}><Tags size={20} />Categorías</button>
+            <button className={screen === 'hogar' ? 'on' : ''} onClick={() => go('hogar')}><Users size={20} />Hogar</button>
+            <button className={screen === 'ajustes' ? 'on' : ''} onClick={() => go('ajustes')}><SettingsIcon size={20} />Ajustes</button>
+          </div>
+        </nav>
+      )}
+      <Sheet open={quick} onClose={() => setQuick(false)} title="¿Qué querés cargar?">
+        <div className="quick-grid">
+          {[
+            ['💸', 'Gasto', '#f87171', () => go('nuevo', { tipo: 'gasto' })],
+            ['💰', 'Ingreso', '#34d399', () => go('nuevo', { tipo: 'ingreso' })],
+            ['⛽', 'Nafta', '#d28e05', () => vehicles.length ? go('nuevo', { vehiculo: vehicles[0].id }) : go('vehiculo-editar')],
+            ['📈', 'Inversión', '#338ced', () => go('inversion')],
+            ['🛋️', 'Bien', '#9887ef', () => go('bien')],
+            ['📅', 'Vencimiento', '#e24d8b', () => go('vencimientos')],
+            ['🚗', 'Vehículo', '#00a888', () => go('vehiculo-editar')],
+            ['🎯', 'Meta', '#2dd4a7', () => go('patrimonio', { tab: 'metas' })],
+            ['🏷️', 'Categoría', '#64748b', () => go('categorias')],
+          ].map(([icon, label, color, fn]) => (
+            <button key={label} onClick={() => { setQuick(false); fn(); }}>
+              <div className="ico" style={{ background: `${color}26` }}>{icon}</div>{label}
+            </button>
+          ))}
+        </div>
+      </Sheet>
+    </>;
+  }
+
+  return (
+    <div className={`app${user && hhId && households.length ? ' has-nav' : ''}`}>
+      {inFrame && <div className="offline" style={{ background: 'var(--info)', color: '#fff' }}>Vista previa · los datos quedan solo en este navegador</div>}
+      {!online && <div className="offline">Sin conexión · los cambios pueden no guardarse</div>}
+      {body}
+      {toast && <div key={toast.k} className={`toast ${toast.type}`}>{toast.type === 'error' ? <AlertCircle size={18} color="var(--crit)" /> : <CheckCircle2 size={18} color="var(--accent)" />}{toast.msg}</div>}
+    </div>
+  );
+}

@@ -1,0 +1,13 @@
+{
+  "appId": "ar.molina.control",
+  "appName": "Control",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#0d1117"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#2dd4a7"
+    }
+  }
+}

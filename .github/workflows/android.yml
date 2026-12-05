@@ -1,0 +1,71 @@
+# Compila el APK de Android en cada cambio y lo publica en "Releases" para descargarlo desde el celular.
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Compilar la web
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Clave de firma (si está configurada)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then echo "$KEYSTORE_BASE64" | base64 -d > android/app/control-release.jks; fi
+
+      - name: Compilar APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: control
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          if [ -f app/control-release.jks ]; then
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../Control.apk
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../Control.apk
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Control-apk
+          path: Control.apk
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Control 1.0.${{ github.run_number }}
+          body: APK de Control. Descargalo desde el celular y abrilo para instalar o actualizar.
+          files: Control.apk
+          make_latest: true

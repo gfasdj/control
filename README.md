@@ -1,0 +1,65 @@
+# Control · Finanzas personales y del hogar
+
+App para llevar el control de gastos, ingresos, cuotas, vencimientos, vehículos, bienes, ahorros e inversiones. Es multiusuario: varias personas pueden compartir una misma finanza (por ejemplo, una casa con dos o tres ingresos que se suman).
+
+- **Android:** APK instalable (se compila solo en GitHub).
+- **iPhone:** página web que se instala desde Safari (Compartir → *Agregar a inicio*) y funciona como una app.
+- **Datos:** en la nube con Supabase (plan gratis), sincronizados entre todos los celulares. También tiene un *modo local* que guarda todo en un solo dispositivo.
+
+---
+
+## 1. Crear la base de datos (Supabase, gratis)
+
+1. Entrá a <https://supabase.com>, creá una cuenta y un **New project** (región *São Paulo*). Anotá la contraseña de la base, aunque la app no la usa.
+2. Andá a **SQL Editor → New query**, pegá todo el archivo [`supabase/schema.sql`](supabase/schema.sql) y tocá **Run**. Crea las tablas, la seguridad (cada hogar ve solo lo suyo y los gastos privados solo los ve quien los cargó) y el espacio para fotos y facturas.
+3. **Authentication → Sign In / Providers → Email:** si no querés que pida confirmar el email al registrarse, desactivá *Confirm email*.
+4. **Project Settings → API:** copiá la **Project URL** y la **anon public key**.
+5. Pegalas en [`src/lib/config.js`](src/lib/config.js) (`SUPABASE_URL` y `SUPABASE_ANON_KEY`). También se pueden cargar desde la app, en **Más → Ajustes → Nube**.
+
+> La *anon key* es pública por diseño; lo que protege los datos son las reglas RLS del paso 2.
+
+## 2. Publicar (GitHub + Netlify)
+
+Subí esta carpeta a un repositorio **privado** de GitHub (rama `main`) con GitHub Desktop.
+
+- **Web (PC, celular e iPhone):** en Netlify, *Add new site → Import from GitHub* y elegí el repositorio. La configuración ya está en `netlify.toml` (compila con `npm run build` y publica `dist`). Cada cambio que subas a GitHub se publica solo.
+- **APK Android:** el workflow `.github/workflows/android.yml` compila el APK en cada cambio y lo publica en **Releases** (`Control.apk`). Desde el celular: abrí la última release, descargá el APK e instalalo.
+- Después de publicar, en Supabase → **Authentication → URL Configuration** poné la dirección de Netlify como *Site URL* (para los emails de confirmación y de cambio de contraseña).
+
+### Firma del APK (para poder actualizar sin desinstalar)
+Cargá en **Settings → Secrets and variables → Actions**:
+- `KEYSTORE_BASE64`: el archivo `control-release.jks` en base64 (`base64 -w0 control-release.jks`)
+- `KEYSTORE_PASSWORD`: su contraseña
+
+Sin estos secretos se genera un APK de prueba (*debug*), que funciona igual, pero cada versión nueva pide desinstalar la anterior.
+
+## 3. Uso
+
+1. Cada persona crea su cuenta (nombre, email, contraseña y avatar).
+2. El primero crea la finanza (ej. "Casa"). En **Más → Hogar** está el **código de invitación**; los demás lo ingresan al registrarse.
+3. Botón **+**: gasto, ingreso, nafta, inversión, bien, vencimiento, vehículo, meta o categoría.
+
+### Funciones
+- **Pozo común:** se suman ingresos y gastos de todos; en el tablero completo se ve cuánto aporta cada uno. Con el selector **Hogar / Yo** ves todo o solo lo tuyo.
+- **Gastos privados:** el interruptor *Solo lo veo yo* oculta un movimiento al resto del hogar.
+- **Avisos:** límite mensual por categoría (aviso al 80 % y al pasarte), aviso cuando gastás bastante más que tu promedio (delivery, juegos, nafta…), vencimientos, seguro/VTV/patente, service por km, plazos fijos que vencen y cuotas del mes que viene. En Android llegan como notificaciones programadas; en iPhone, cuando abrís la app.
+- **Cuotas:** al pagar con tarjeta de crédito elegís cuotas y desde qué mes; se reparten mes a mes y ves el compromiso futuro.
+- **Vencimientos:** alquiler, expensas, servicios… con repetición; *Pagado* carga el gasto y pasa al próximo período.
+- **Vehículos:** autos y motos, km, consumo (km/l), costo por km, service, seguro, VTV, patente, papeles.
+- **Bienes:** electrodomésticos, gaming, muebles… con fotos, factura y garantía.
+- **Ahorros e inversiones:** plazo fijo (calcula el interés y el vencimiento), cuenta remunerada, dólares/efectivo, FCI, acciones, CEDEARs, bonos, cripto; metas de ahorro vinculadas.
+- **Dólar automático** (blue, MEP, oficial, tarjeta, CCL, cripto) desde dolarapi.com, o un valor manual.
+- **Fotos y facturas** en cualquier movimiento, vencimiento, bien, inversión o vehículo.
+- **Copia de seguridad:** exportar/importar en **Ajustes**.
+- Tema oscuro, claro o automático.
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm run build        # genera dist/
+npx cap sync android # copia la web al proyecto Android (requiere Node 24)
+```
+
+Estructura: `src/screens` (pantallas), `src/components` (UI, gráficos, avatares), `src/lib` (datos, cálculos, cotización), `supabase/schema.sql` (base de datos), `android/` (proyecto Capacitor).
