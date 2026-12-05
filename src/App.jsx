@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Home, ListOrdered, Plus, Landmark, Menu, CheckCircle2, AlertCircle, Wallet, CalendarClock, CreditCard, Bell, Tags, Users, Settings as SettingsIcon } from 'lucide-react';
 import { useStore } from './store.jsx';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { useRoute, go } from './router.js';
 import { Sheet } from './components/ui.jsx';
 import Auth from './screens/Auth.jsx';
@@ -30,6 +31,8 @@ function useTheme(theme) {
       const t = theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : theme || 'dark';
       document.documentElement.dataset.theme = t;
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'light' ? '#f3f5f9' : '#0b0f17');
+      // En el APK: íconos de la barra de estado claros u oscuros según el tema
+      if (Capacitor.isNativePlatform()) SystemBars.setStyle({ style: t === 'light' ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {});
     };
     apply();
     const mq = matchMedia('(prefers-color-scheme: light)'); mq.addEventListener?.('change', apply);

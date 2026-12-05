@@ -8,6 +8,11 @@
   "plugins": {
     "LocalNotifications": {
       "iconColor": "#2dd4a7"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
     }
   }
 }

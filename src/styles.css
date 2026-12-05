@@ -23,8 +23,9 @@
   --radius-sm: 14px;
   --shadow: 0 10px 30px rgba(0, 0, 0, .35);
   --nav-h: 74px;
-  --safe-b: env(safe-area-inset-bottom, 0px);
-  --safe-t: env(safe-area-inset-top, 0px);
+  /* Zonas seguras (barra de estado y de navegación del teléfono). En el APK, Capacitor inyecta --safe-area-inset-* */
+  --safe-b: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --safe-t: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   color-scheme: dark;
 }
 :root[data-theme="light"] {
@@ -321,7 +322,11 @@ h1, h2, h3, h4 { margin: 0; letter-spacing: -.02em; }
    Pantallas grandes (PC / notebook / tablet horizontal)
    ===================================================================== */
 .nav .brand, .nav .side-links, .nav .fab-label, .hero-chart, .auth-hero, .ae-name { display: none; }
-.avatar-editor { display: grid; grid-template-areas: "preview" "options" "extra"; }
+.avatar-editor { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "preview" "options" "extra"; }
+.avatar-editor > * { min-width: 0; }
+/* Franja fija detrás de la barra de estado del teléfono: el contenido no se mezcla con la hora y los íconos al hacer scroll.
+   En PC la altura es 0, así que no se ve. */
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 45; pointer-events: none; }
 .ae-preview { grid-area: preview; display: grid; place-items: center; margin: 4px 0 16px; }
 .ae-options { grid-area: options; }
 .ae-extra { grid-area: extra; }
