@@ -121,6 +121,12 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- ---------- Permisos de acceso (los proyectos nuevos de Supabase no los dan solos) ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.households, public.household_members, public.records to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant execute on functions to authenticated;
+
 -- ---------- Seguridad por filas (RLS) ----------
 alter table public.profiles enable row level security;
 alter table public.households enable row level security;
@@ -193,3 +199,6 @@ create policy "adjuntos subir" on storage.objects for insert
 drop policy if exists "adjuntos borrar" on storage.objects;
 create policy "adjuntos borrar" on storage.objects for delete
   using (bucket_id = 'adjuntos' and public.can_access_file(name, true));
+
+grant execute on function public.create_household(text), public.join_household(text), public.regen_invite_code(uuid),
+  public.is_member(uuid), public.is_admin(uuid), public.shares_household(uuid), public.can_access_file(text, boolean) to authenticated;

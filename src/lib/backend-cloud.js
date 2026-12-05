@@ -24,9 +24,11 @@ export function makeCloudBackend({ url, key }) {
       return u ? { id: u.id, email: u.email } : null;
     },
     onAuth(cb) {
-      const { data } = sb.auth.onAuthStateChange((_ev, session) => {
+      const { data } = sb.auth.onAuthStateChange((ev, session) => {
         const u = session?.user; userId = u?.id || null;
-        cb(u ? { id: u.id, email: u.email } : null);
+        // Evitar recargar todo cuando solo se renueva el token
+        if (ev === 'TOKEN_REFRESHED') return;
+        cb(u ? { id: u.id, email: u.email } : null, ev);
       });
       return () => data.subscription.unsubscribe();
     },

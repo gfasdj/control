@@ -38,7 +38,8 @@ function useTheme(theme) {
 }
 
 export default function App() {
-  const { user, profile, households, hhId, household, settings, toast, online, vehicles, backend } = useStore();
+  const { user, profile, households, hhId, household, settings, toast, online, vehicles, backend, recovery, setRecovery, showToast } = useStore();
+  const [newPw, setNewPw] = useState('');
   const { screen, params } = useRoute();
   const [quick, setQuick] = useState(false);
   useTheme(settings.theme);
@@ -97,6 +98,14 @@ export default function App() {
       {inFrame && backend.mode === 'local' && <div className="offline" style={{ background: 'var(--info)', color: '#fff' }}>Vista previa · los datos quedan solo en este navegador</div>}
       {!online && <div className="offline">Sin conexión · los cambios pueden no guardarse</div>}
       {body}
+      <Sheet open={!!user && recovery} onClose={() => setRecovery(false)} title="Elegí tu nueva contraseña">
+        <p className="muted small" style={{ marginTop: -6 }}>Entraste con el link del email. Poné una contraseña nueva para tu cuenta.</p>
+        <input className="input" type="password" autoFocus value={newPw} onChange={e => setNewPw(e.target.value)} placeholder="Nueva contraseña (mínimo 6)" autoComplete="new-password" />
+        <button className="btn primary block mt12" disabled={newPw.length < 6} onClick={async () => {
+          try { await backend.changePassword(newPw); setNewPw(''); setRecovery(false); showToast('Contraseña actualizada'); history.replaceState(null, '', '#/inicio'); }
+          catch (e) { showToast(e.message, 'error'); }
+        }}>Guardar contraseña</button>
+      </Sheet>
       {toast && <div key={toast.k} className={`toast ${toast.type}`}>{toast.type === 'error' ? <AlertCircle size={18} color="var(--crit)" /> : <CheckCircle2 size={18} color="var(--accent)" />}{toast.msg}</div>}
     </div>
   );

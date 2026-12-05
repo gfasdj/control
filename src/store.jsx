@@ -23,6 +23,7 @@ export function StoreProvider({ children }) {
   const [rates, setRates] = useState(cachedRates());
   const [toast, setToast] = useState(null);
   const [online, setOnline] = useState(navigator.onLine);
+  const [recovery, setRecovery] = useState(() => /type=recovery/.test(location.hash));
   const toastT = useRef();
 
   const showToast = useCallback((msg, type = 'ok') => {
@@ -34,7 +35,11 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     let alive = true;
     backend.getUser().then(u => alive && setUser(u)).catch(() => alive && setUser(null));
-    const off = backend.onAuth(u => { if (!u) history.replaceState(null, '', '#/inicio'); setUser(u); });
+    const off = backend.onAuth((u, ev) => {
+      if (ev === 'PASSWORD_RECOVERY') setRecovery(true);
+      if (!u) history.replaceState(null, '', '#/inicio');
+      setUser(prev => (prev?.id === u?.id && prev !== undefined ? prev : u));
+    });
     return () => { alive = false; off?.(); };
   }, [backend]);
 
@@ -58,10 +63,12 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     if (!user) { setProfile(null); setHouseholds([]); setHhId(null); setRecords([]); return; }
     (async () => {
-      const [p] = await backend.getProfiles([user.id]);
+      let p = null;
+      try { [p] = await backend.getProfiles([user.id]); }
+      catch (e) { showToast('No se pudo leer tu perfil: ' + e.message, 'error'); }
       setProfile(p || { id: user.id, name: user.email.split('@')[0], settings: {} });
       await loadHouseholds();
-    })().catch(e => showToast(e.message, 'error'));
+    })().catch(e => { showToast(e.message, 'error'); setProfile(pr => pr || { id: user.id, name: user.email.split('@')[0], settings: {} }); });
   }, [user, backend, loadHouseholds, showToast]);
 
   // ---- Registros del hogar activo
@@ -184,7 +191,7 @@ export function StoreProvider({ children }) {
     backend, user, profile, households, hhId, setHhId, household: households.find(h => h.id === hhId), members, memberById,
     records, loading, rates, rate, settings, scope, movs, ...data, alerts: visibleAlerts, allAlerts: alerts, dismissAlert,
     save, remove, createHousehold, joinHousehold, loadHouseholds, loadRecords, updateProfile, updateSettings, switchBackend,
-    toast, showToast, online,
+    toast, showToast, online, recovery, setRecovery,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
