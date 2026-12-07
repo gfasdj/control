@@ -1,3 +1,4 @@
+import { SKINS, skinById } from '../lib/skins.js';
 import React, { useState } from 'react';
 import { ChevronRight, Copy, RefreshCw, LogOut, UserMinus, Plus, Download, Upload, Cloud, Smartphone, Moon, Sun, Bell, Share2 } from 'lucide-react';
 import { useStore } from '../store.jsx';
@@ -213,7 +214,21 @@ export function Settings() {
 
       <div className="section-title"><h3>🎨 Apariencia</h3></div>
       <div className="card">
-        <Seg options={[{ value: 'dark', label: '🌙 Oscuro' }, { value: 'light', label: '☀️ Claro' }, { value: 'auto', label: 'Automático' }]} value={theme} onChange={(v) => updateSettings({ theme: v })} />
+        <div className="card-title">Skin</div>
+        <div className="skin-grid">
+          {SKINS.map(sk => (
+            <button key={sk.id} type="button" className={cls('skin-opt', (settings.skin || 'control') === sk.id && 'on')} onClick={() => updateSettings({ skin: sk.id })}>
+              <div className="skin-prev" data-skin={sk.id}><div className="sp-card"><b>$ 571.966</b><i /></div><div className="sp-btn" /><div className="sp-nav" /></div>
+              <div className="nm">{sk.name}{sk.isNew && <span className="new">NUEVO</span>}</div>
+              <div className="ds">{sk.desc}</div>
+            </button>
+          ))}
+        </div>
+        <div className="divider" />
+        <div className="card-title">Modo</div>
+        {skinById(settings.skin).force
+          ? <div className="small muted">{skinById(settings.skin).name} tiene su propio modo {skinById(settings.skin).force === 'light' ? 'claro' : 'oscuro'}.</div>
+          : <Seg options={[{ value: 'dark', label: '🌙 Oscuro' }, { value: 'light', label: '☀️ Claro' }, { value: 'auto', label: 'Automático' }]} value={theme} onChange={(v) => updateSettings({ theme: v })} />}
       </div>
 
       <div className="section-title"><h3>🔔 Notificaciones</h3></div>

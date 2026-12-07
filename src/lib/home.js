@@ -85,3 +85,37 @@ export function homeSeries(movs, cats, months, rate, end = monthKey(todayISO()))
     return { mk, ...homeMonth(movs, cats, mk, rate) };
   });
 }
+
+// ---------- Alquiler mes a mes ----------
+// Campos nuevos del alquiler: closeDay (día de cierre), dueDay (día de vencimiento),
+// repeatUntil ('' = sin fin, o 'YYYY-MM'), askEachMonth (consultar si el monto se mantiene),
+// monthAmounts { 'YYYY-MM': monto confirmado para ese mes }
+const dayIn = (mk, day) => { const [y, m] = mk.split('-').map(Number); const last = new Date(y, m, 0).getDate(); return `${mk}-${String(Math.min(Number(day) || 1, last)).padStart(2, '0')}`; };
+export const rentDueDay = (home) => Number(home?.dueDay || home?.payDay) || 10;
+export const rentCloseDay = (home) => Number(home?.closeDay) || 1;
+export function rentDates(home, mk) {
+  const due = dayIn(mk, rentDueDay(home));
+  // Si el cierre es posterior al vencimiento, el cierre es del mes anterior
+  const close = rentCloseDay(home) > rentDueDay(home) ? dayIn(addMonths(mk, -1), rentCloseDay(home)) : dayIn(mk, rentCloseDay(home));
+  return { close, due };
+}
+export const rentStartMonth = (home) => (home?.rentStart || home?.contractStart || '').slice(0, 7);
+export function rentActive(home, mk) {
+  if (!home) return false;
+  const s = rentStartMonth(home);
+  if (s && mk < s) return false;
+  if (home.repeatUntil && mk > home.repeatUntil) return false;
+  return true;
+}
+// Monto del mes: el confirmado para ese mes, o el último confirmado antes, o el monto base
+export function rentForMonth(home, mk) {
+  const ma = home?.monthAmounts || {};
+  if (ma[mk] != null) return { amount: Number(ma[mk]), confirmed: true };
+  const prev = Object.keys(ma).filter(k => k < mk).sort().pop();
+  return { amount: prev ? Number(ma[prev]) : Number(home?.rentAmount) || 0, confirmed: false };
+}
+export function monthsLeft(home, mk) {
+  if (!home?.repeatUntil) return null;
+  const [a, b] = [mk, home.repeatUntil].map(k => k.split('-').map(Number));
+  return (b[0] - a[0]) * 12 + (b[1] - a[1]);
+}

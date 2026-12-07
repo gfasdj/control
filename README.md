@@ -47,15 +47,18 @@ En GitHub Desktop: **Repository → Repository settings → Git config → Use a
 - **Pozo común:** se suman ingresos y gastos de todos; en el tablero completo se ve cuánto aporta cada uno. Con el selector **Hogar / Yo** ves todo o solo lo tuyo.
 - **Gastos privados:** el interruptor *Solo lo veo yo* oculta un movimiento al resto del hogar.
 - **Avisos:** límite mensual por categoría (aviso al 80 % y al pasarte), aviso cuando gastás bastante más que tu promedio (delivery, juegos, nafta…), vencimientos, seguro/VTV/patente, service por km, plazos fijos que vencen y cuotas del mes que viene. En Android llegan como notificaciones programadas; en iPhone, cuando abrís la app.
-- **Cuotas:** al pagar con tarjeta de crédito elegís cuotas y desde qué mes; se reparten mes a mes y ves el compromiso futuro.
-- **Vencimientos:** alquiler, expensas, servicios… con repetición; *Pagado* carga el gasto y pasa al próximo período.
+- **Tarjetas y cuotas:** cargás cada tarjeta con su día de cierre y de vencimiento; cada compra cae sola en el resumen que corresponde. Ves el resumen de cada mes (consumos, cuotas, total, estado) y lo marcás con *Pagué el resumen* (total, mínimo o parcial) sin contar el gasto dos veces. En las compras en cuotas ponés el precio de contado y el valor de la cuota: calcula el total financiado, cuánto pagás de más y la tasa (TEM/TEA).
+- **Vencimientos:** alquiler, expensas, servicios… con repetición (sin fin o *hasta* un mes); *Pagado* carga el gasto y pasa al próximo período. Los resúmenes de tarjeta también aparecen acá.
+- **Gastos que se repiten:** al cargar un gasto (suscripciones, internet, gimnasio…) podés marcar *Se repite todos los meses*: se carga solo cada mes o te avisa para confirmarlo.
+- **Casa / alquiler:** monto, día de cierre y de vencimiento, hasta cuándo se repite y opción de que cada mes pregunte si el monto se mantiene. Los datos del contrato (índice, aumentos, inmobiliaria) son opcionales.
 - **Vehículos:** autos y motos, km, consumo (km/l), costo por km, service, seguro, VTV, patente, papeles.
 - **Bienes:** electrodomésticos, gaming, muebles… con fotos, factura y garantía.
 - **Ahorros e inversiones:** plazo fijo (calcula el interés y el vencimiento), cuenta remunerada, dólares/efectivo, FCI, acciones, CEDEARs, bonos, cripto; metas de ahorro vinculadas.
 - **Dólar automático** (blue, MEP, oficial, tarjeta, CCL, cripto) desde dolarapi.com, o un valor manual.
 - **Fotos y facturas** en cualquier movimiento, vencimiento, bien, inversión o vehículo.
 - **Copia de seguridad:** exportar/importar en **Ajustes**.
-- Tema oscuro, claro o automático.
+- **Apariencia:** modo oscuro, claro o automático y skins: Control, Liquid Glass, Windows Vista, Windows XP, Neón, Terminal y Papel.
+- **Selector de mes tipo calendario** (tocando el mes) y **tirar para abajo para actualizar**; además se actualiza sola al volver a la app.
 
 ## Desarrollo
 

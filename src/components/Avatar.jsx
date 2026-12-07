@@ -70,7 +70,7 @@ export function Avatar({ avatar, name = '?', color = '#2dd4a7', size = 40, ring 
   if (avatar?.startsWith('svg:')) return <div className="avatar" style={style}><AvatarArt o={parseSvgAvatar(avatar)} /></div>;
   if (avatar?.startsWith('emoji:')) {
     const [e, bg] = avatar.slice(6).split('|');
-    return <div className="avatar" style={{ ...style, background: bg || color, fontSize: size * 0.55 }}>{e}</div>;
+    return <div className="avatar emoji" style={{ ...style, background: bg || color, fontSize: size * 0.52 }}><span className="emo">{e}</span></div>;
   }
   if (isPhoto && url) return <div className="avatar" style={style}><img src={url} alt={name} /></div>;
   const initials = name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();

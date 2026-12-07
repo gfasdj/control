@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, Plus, TrendingUp, FileText, Trash2 } from 'lucide-react';
+import { Pencil, Plus, TrendingUp, FileText, Trash2, Check, Repeat, ChevronDown, ChevronRight, CalendarClock } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { Topbar, Field, Seg, Empty, Ico, Sheet, Progress, CountUp, Attachments, AmountInput, MonthNav, useConfirm, formatAmountInput } from '../components/ui.jsx';
+import { Topbar, Field, Seg, Empty, Ico, Sheet, Progress, CountUp, Attachments, AmountInput, MonthNav, Toggle, useConfirm, formatAmountInput, amountToInput } from '../components/ui.jsx';
 import { SimpleBars } from '../components/charts.jsx';
 import { MovementRow } from './Dashboard.jsx';
-import { HOME_GROUPS, ADJUST_INDEX, homeCats, homeMonth, homeSeries, nextAdjustment, contractProgress } from '../lib/home.js';
+import { HOME_GROUPS, ADJUST_INDEX, homeCats, homeMonth, homeSeries, nextAdjustment, contractProgress, rentDates, rentForMonth, rentActive, rentDueDay, rentCloseDay, rentStartMonth, monthsLeft } from '../lib/home.js';
 import { monthTotals } from '../lib/analytics.js';
-import { fmtMoney, fmtDate, relDay, todayISO, parseAmount, currentMonth, monthName, sum, cls, monthKey } from '../lib/util.js';
+import { fmtMoney, fmtDate, relDay, daysUntil, todayISO, parseAmount, currentMonth, monthName, sum, cls, monthKey, addMonths } from '../lib/util.js';
 import { go, back } from '../router.js';
 
 // Tarjeta para el inicio: cuánto cuesta la casa este mes
@@ -48,6 +48,7 @@ export default function Casa() {
   const { homes, movs, cats, catById, rate, dues } = useStore();
   const [mk, setMk] = useState(currentMonth());
   const [raise, setRaise] = useState(false);
+  const [wizard, setWizard] = useState(false);
   const home = homes[0];
   const hc = homeCats(cats);
   const m = useMemo(() => homeMonth(movs, cats, mk, rate), [movs, cats, mk, rate]);
@@ -59,6 +60,7 @@ export default function Casa() {
   const alquilerCat = hc.find(c => c.homeGroup === 'alquiler');
   const adj = home && nextAdjustment(home);
   const cp = home && contractProgress(home);
+  const rentMonth = home && rentForMonth(home, mk);
   const homeDues = dues.filter(d => d.active !== false && hc.some(c => c.id === d.categoryId)).slice(0, 6);
 
   // Expensas: ordinarias vs extraordinarias por mes
@@ -102,45 +104,22 @@ export default function Casa() {
       </div>
 
       <div className="grid2 mt12">
-        <button className="btn primary" onClick={() => go('nuevo', { cat: alquilerCat?.id, monto: home?.rentAmount || '' })}>🏠 Pagar alquiler</button>
+        <button className="btn primary" onClick={() => go('nuevo', { cat: alquilerCat?.id, monto: rentMonth?.amount || '' })}>🏠 Pagar alquiler</button>
         <button className="btn" onClick={() => go('nuevo', { cat: cat('Expensas')?.id })}>🏢 Cargar expensas</button>
       </div>
 
       <div className="stagger dash-grid">
-        {/* Contrato */}
+        {/* Alquiler */}
         <div>
-          <div className="section-title"><h3>📄 Contrato de alquiler</h3>{home && <button onClick={() => go('casa-editar', { id: home.id })}>Editar</button>}</div>
+          <div className="section-title"><h3>🏠 Alquiler</h3>{home && <button onClick={() => setWizard(true)}>Editar</button>}</div>
           {!home ? (
-            <div className="card"><Empty emoji="🏠" title="Cargá los datos del alquiler" text="Monto, fecha de inicio y fin del contrato, cada cuántos meses aumenta y por qué índice. Te aviso antes de cada aumento y del fin del contrato."
-              action={<button className="btn primary" onClick={() => go('casa-editar')}>Cargar contrato</button>} /></div>
-          ) : (
-            <div className="card">
-              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                <div><div className="card-title">Alquiler actual</div><div style={{ fontSize: 26, fontWeight: 800 }} className="num">{fmtMoney(home.rentAmount, home.currency)}</div></div>
-                <button className="btn sm" onClick={() => setRaise(true)}><TrendingUp size={15} /> Registrar aumento</button>
-              </div>
-              <div className="divider" />
-              {adj && <div className="kv"><span>Próximo aumento</span><span className={adj.days <= 15 ? 'status-warn' : ''}>{fmtDate(adj.date, { year: true })} · {adj.days === 0 ? 'hoy' : adj.days === 1 ? 'mañana' : `en ${adj.days} días`}</span></div>}
-              <div className="kv"><span>Ajuste</span><span>{home.adjustEvery ? `Cada ${home.adjustEvery} meses · ${home.adjustIndex === 'fijo' ? `${home.adjustPct || '?'}% fijo` : home.adjustIndex || '—'}` : '—'}</span></div>
-              {home.payDay && <div className="kv"><span>Se paga</span><span>Del 1 al {home.payDay} de cada mes</span></div>}
-              {home.deposit && <div className="kv"><span>Depósito</span><span className="num">{fmtMoney(home.deposit, home.depositCurrency || home.currency)}</span></div>}
-              {(home.landlord || home.agency) && <div className="kv"><span>{home.agency ? 'Inmobiliaria' : 'Propietario'}</span><span>{home.agency || home.landlord}{home.contact ? ` · ${home.contact}` : ''}</span></div>}
-              {cp && <>
-                <div className="kv"><span>Contrato</span><span>{fmtDate(home.contractStart, { year: true })} → {fmtDate(home.contractEnd, { year: true })}</span></div>
-                <div className="mt8"><Progress value={cp.p * 0.999} color="var(--accent)" /></div>
-                <div className={cls('tiny mt8', cp.daysLeft <= 90 ? 'status-warn' : 'muted')}>{cp.daysLeft < 0 ? 'Contrato vencido' : `Faltan ${cp.monthsLeft} meses (${cp.daysLeft} días)`}</div>
-              </>}
-              {home.rentHistory?.length > 0 && <>
-                <div className="divider" />
-                <div className="card-title">Historial del alquiler</div>
-                {[...home.rentHistory].reverse().slice(0, 6).map((h, i, arr) => {
-                  const prev = arr[i + 1];
-                  return <div key={h.date + i} className="kv"><span>{fmtDate(h.date, { year: true })}</span><span className="num">{fmtMoney(h.amount, home.currency)}{prev ? <span className="pos tiny"> +{Math.round((h.amount / prev.amount - 1) * 100)}%</span> : ''}</span></div>;
-                })}
-              </>}
-              {home.attachments?.length > 0 && <div className="mt12"><Attachments value={home.attachments} readOnly label="Contrato y documentos" /></div>}
+            <div className="card rent-empty">
+              <div className="e">🏠</div>
+              <div className="bold" style={{ fontSize: 17 }}>¿Cuánto pagás de alquiler?</div>
+              <div className="small muted mt8">Cargás el monto una vez, elegís el día de cierre y el de vencimiento, y se repite solo cada mes. Si cambia, te pregunto.</div>
+              <button className="btn primary mt16" onClick={() => setWizard(true)}>Configurar alquiler</button>
             </div>
-          )}
+          ) : <RentCard home={home} mk={mk} alquilerCat={alquilerCat} onEdit={() => setWizard(true)} onRaise={() => setRaise(true)} />}
         </div>
 
         {/* Expensas */}
@@ -209,23 +188,25 @@ export default function Casa() {
         )}
       </div>
 
-      {home && <RaiseSheet open={raise} onClose={() => setRaise(false)} home={home} />}
+      {home && <RaiseSheet open={raise} onClose={() => setRaise(false)} home={home} mk={mk} />}
+      <RentWizard open={wizard} onClose={() => setWizard(false)} home={home} alquilerCat={alquilerCat} />
     </div>
   );
 }
 
-function RaiseSheet({ open, onClose, home }) {
+function RaiseSheet({ open, onClose, home, mk = currentMonth() }) {
   const { save, dues, showToast, catById } = useStore();
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(todayISO());
-  const n = parseAmount(amount); const cur = Number(home.rentAmount) || 0;
+  const [date, setDate] = useState(`${mk}-01`);
+  React.useEffect(() => { if (open) { setDate(`${mk}-01`); setAmount(''); } }, [open, mk]);
+  const n = parseAmount(amount); const cur = rentForMonth(home, mk).amount || Number(home.rentAmount) || 0;
   const rentDue = dues.find(d => catById[d.categoryId]?.homeGroup === 'alquiler' && d.active !== false);
   return (
-    <Sheet open={open} onClose={onClose} title="Registrar aumento del alquiler">
-      <p className="muted small" style={{ marginTop: -6 }}>Hoy pagás {fmtMoney(cur, home.currency)}. Poné el monto nuevo que te pasó {home.agency ? 'la inmobiliaria' : 'el propietario'}.</p>
+    <Sheet open={open} onClose={onClose} title="Cambió el monto del alquiler">
+      <p className="muted small" style={{ marginTop: -6 }}>Venías pagando {fmtMoney(cur, home.currency)}. Poné el monto nuevo; se usa desde ese mes en adelante.</p>
       <div className="grid2">
         <Field label="Nuevo alquiler"><AmountInput value={amount} onChange={setAmount} placeholder={formatAmountInput(String(cur))} autoFocus /></Field>
-        <Field label="Desde"><input className="input" type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
+        <Field label="Desde el mes"><input className="input" type="month" value={date.slice(0, 7)} onChange={e => setDate(`${e.target.value}-01`)} /></Field>
       </div>
       {n > 0 && cur > 0 && <div className="card" style={{ marginBottom: 14 }}><div className="kv"><span>Aumento</span><span className="num">{fmtMoney(n - cur, home.currency, { sign: true })} ({Math.round((n / cur - 1) * 100)}%)</span></div></div>}
       {rentDue && <div className="small muted" style={{ marginBottom: 12 }}>También actualizo el vencimiento "{rentDue.name}" con el monto nuevo.</div>}
@@ -234,10 +215,13 @@ function RaiseSheet({ open, onClose, home }) {
         const history = [...(home.rentHistory || [])];
         if (!history.length && cur) history.push({ date: home.contractStart || date, amount: cur });
         history.push({ date, amount: n });
-        await save('home', { ...rest, rentAmount: n, rentHistory: history.slice(-40) }, { id: home.id });
+        const ma = { ...(rest.monthAmounts || {}) };
+        Object.keys(ma).forEach(k => { if (k >= date.slice(0, 7)) delete ma[k]; });
+        ma[date.slice(0, 7)] = n;
+        await save('home', { ...rest, rentAmount: n, monthAmounts: ma, rentHistory: history.slice(-40) }, { id: home.id });
         if (rentDue) { const { id: dId, kind: k2, owner_id: o2, private: p2, created_at: c2, updated_at: u2, ...dd } = rentDue; await save('due', { ...dd, amount: n }, { id: rentDue.id }); }
-        showToast('Aumento registrado'); setAmount(''); onClose();
-      }}>Guardar aumento</button>
+        showToast('Monto actualizado'); setAmount(''); onClose();
+      }}>Guardar nuevo monto</button>
     </Sheet>
   );
 }
@@ -316,5 +300,211 @@ export function HomeForm({ params }) {
       )}
       <div className="footer-bar"><button className="btn primary block" onClick={submit}>Guardar</button></div>
     </div>
+  );
+}
+
+// ---------- Alquiler: tarjeta del mes ----------
+const shortDate = (iso) => { const d = Number(iso.slice(8, 10)); return `${d} ${monthName(iso.slice(0, 7), true)}`; };
+const stripMeta = ({ id, kind, owner_id, private: p, created_at, updated_at, ...rest }) => rest;
+
+function RentCard({ home, mk, alquilerCat, onEdit, onRaise }) {
+  const { movs, save, showToast } = useStore();
+  const [contract, setContract] = useState(false);
+  const active = rentActive(home, mk);
+  const { amount, confirmed } = rentForMonth(home, mk);
+  const { close, due } = rentDates(home, mk);
+  const paidMov = movs.find(x => x.categoryId === alquilerCat?.id && x.date?.slice(0, 7) === mk);
+  const today = todayISO();
+  const dd = daysUntil(due);
+  const left = monthsLeft(home, mk);
+  const isFirst = rentStartMonth(home) && mk <= rentStartMonth(home);
+  const ask = active && home.askEachMonth !== false && !confirmed && !paidMov && !isFirst && mk <= addMonths(currentMonth(), 1);
+  const adj = nextAdjustment(home);
+  const cp = contractProgress(home);
+  const hasContract = home.contractStart || home.adjustEvery || home.agency || home.landlord || home.deposit;
+
+  // posición de "hoy" en la línea cierre → vencimiento
+  const pos = today <= close ? 0 : today >= due ? 1 : (daysUntil(close) * -1) / Math.max(1, (daysUntil(close) * -1) + dd);
+
+  const keep = async () => {
+    await save('home', { ...stripMeta(home), monthAmounts: { ...(home.monthAmounts || {}), [mk]: amount } }, { id: home.id });
+    showToast(`${monthName(mk)}: se mantiene ${fmtMoney(amount, home.currency)}`);
+  };
+
+  if (!active) return (
+    <div className="card">
+      <Empty emoji="📭" title={`Sin alquiler en ${monthName(mk).toLowerCase()}`} text={home.repeatUntil && mk > home.repeatUntil ? `Se repetía hasta ${monthName(home.repeatUntil).toLowerCase()}. Si renovaste, extendelo.` : 'Este mes es anterior al inicio del alquiler.'}
+        action={<button className="btn primary sm" onClick={onEdit}>{home.repeatUntil && mk > home.repeatUntil ? 'Extender alquiler' : 'Editar'}</button>} />
+    </div>
+  );
+
+  const st = paidMov ? { cls: 'ok', t: 'Pagado' } : dd < 0 ? { cls: 'crit', t: 'Vencido' } : dd <= 3 ? { cls: 'warn', t: dd === 0 ? 'Vence hoy' : `Vence en ${dd} día${dd > 1 ? 's' : ''}` } : { cls: 'idle', t: 'Pendiente' };
+
+  return (
+    <div className="card rent-card">
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <div className="card-title">Alquiler de {monthName(mk).toLowerCase()}</div>
+          <div style={{ fontSize: 28, fontWeight: 800 }} className="num">{fmtMoney(amount, home.currency)}</div>
+        </div>
+        <span className={cls('pill', st.cls)}>{paidMov && <Check size={13} />}{st.t}</span>
+      </div>
+
+      <div className="rent-line">
+        <div className="track"><i style={{ width: `${(paidMov ? 1 : pos) * 100}%` }} /></div>
+        <div className="pt a"><span className="dot" /><b>Cierre</b><span>{shortDate(close)}</span></div>
+        <div className="pt b"><span className="dot" /><b>Vence</b><span>{shortDate(due)}</span></div>
+      </div>
+
+      {ask && (
+        <div className="rent-ask">
+          <div className="q">¿{monthName(mk, false).split(' ')[0]} sigue siendo <b className="num">{fmtMoney(amount, home.currency)}</b>?</div>
+          <div className="tiny muted">Repetí el monto del mes anterior. Confirmalo o cambialo{today < close ? ` antes del cierre (${shortDate(close)})` : ''}.</div>
+          <div className="row mt12">
+            <button className="btn sm grow" onClick={onRaise}>Cambió el monto</button>
+            <button className="btn sm primary grow" onClick={keep}><Check size={15} /> Sí, se mantiene</button>
+          </div>
+        </div>
+      )}
+
+      <div className="rent-repeat">
+        <Repeat size={15} />
+        <span>{home.repeatUntil ? <>Se repite todos los meses hasta <b>{monthName(home.repeatUntil).toLowerCase()}</b>{left != null && left >= 0 ? ` · ${left === 0 ? 'último mes' : `quedan ${left}`}` : ''}</> : <>Se repite todos los meses, sin fecha de fin</>}</span>
+      </div>
+      {left != null && left >= 0 && left <= 1 && <div className="small status-warn mt8">Se termina pronto. ¿Renovaste? <button className="link" onClick={onEdit}>Extender</button></div>}
+
+      <div className="row mt12">
+        {!paidMov
+          ? <button className="btn primary grow" onClick={() => go('nuevo', { cat: alquilerCat?.id, monto: amount })}>Pagar {fmtMoney(amount, home.currency)}</button>
+          : <button className="btn grow" onClick={() => go('nuevo', { id: paidMov.id })}>Ver pago del {fmtDate(paidMov.date)}</button>}
+        <button className="btn" onClick={onRaise} aria-label="Cambió el monto"><TrendingUp size={16} /></button>
+      </div>
+
+      <div className="divider" />
+      <button className="rent-more" onClick={() => hasContract ? setContract(c => !c) : go('casa-editar', { id: home.id })}>
+        <FileText size={16} />
+        <span className="grow">{hasContract ? 'Datos del contrato' : 'Agregar datos del contrato (opcional)'}</span>
+        {hasContract ? <ChevronDown size={16} style={{ transform: contract ? 'rotate(180deg)' : 'none', transition: '.2s' }} /> : <ChevronRight size={16} />}
+      </button>
+      {contract && hasContract && (
+        <div className="mt8">
+          {adj && <div className="kv"><span>Próximo aumento</span><span className={adj.days <= 15 ? 'status-warn' : ''}>{fmtDate(adj.date, { year: true })} · en {adj.days} días</span></div>}
+          {home.adjustEvery ? <div className="kv"><span>Ajuste</span><span>Cada {home.adjustEvery} meses · {home.adjustIndex === 'fijo' ? `${home.adjustPct || '?'}% fijo` : home.adjustIndex}</span></div> : null}
+          {cp && <div className="kv"><span>Contrato</span><span>{fmtDate(home.contractStart, { year: true })} → {fmtDate(home.contractEnd, { year: true })}</span></div>}
+          {home.deposit ? <div className="kv"><span>Depósito</span><span className="num">{fmtMoney(home.deposit, home.depositCurrency || home.currency)}</span></div> : null}
+          {(home.landlord || home.agency) && <div className="kv"><span>{home.agency ? 'Inmobiliaria' : 'Propietario'}</span><span>{home.agency || home.landlord}{home.contact ? ` · ${home.contact}` : ''}</span></div>}
+          {home.rentHistory?.length > 1 && <div className="kv"><span>Historial</span><span className="num">{home.rentHistory.slice(-3).map(h => fmtMoney(h.amount, home.currency, { compact: true })).join(' → ')}</span></div>}
+          <button className="btn sm block mt12" onClick={() => go('casa-editar', { id: home.id })}><Pencil size={14} /> Editar contrato</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Alquiler: configuración paso a paso ----------
+function DayGrid({ value, other, onChange }) {
+  return (
+    <div className="day-grid">
+      {Array.from({ length: 31 }, (_, i) => i + 1).map(d => (
+        <button type="button" key={d} className={cls(value === d && 'on', other === d && 'other')} onClick={() => onChange(d)}>{d}</button>
+      ))}
+    </div>
+  );
+}
+
+function RentWizard({ open, onClose, home, alquilerCat }) {
+  const { save, dues, showToast } = useStore();
+  const init = () => ({
+    amount: home ? amountToInput(rentForMonth(home, currentMonth()).amount || home.rentAmount) : '',
+    currency: home?.currency || 'ARS',
+    closeDay: home ? rentCloseDay(home) : 1, dueDay: home ? rentDueDay(home) : 10,
+    start: home ? (rentStartMonth(home) || currentMonth()) : currentMonth(),
+    mode: home?.repeatUntil ? 'hasta' : 'siempre',
+    until: home?.repeatUntil || (home?.contractEnd ? home.contractEnd.slice(0, 7) : addMonths(currentMonth(), 11)),
+    ask: home ? home.askEachMonth !== false : true,
+  });
+  const [f, setF] = useState(init);
+  const [step, setStep] = useState(0);
+  const [which, setWhich] = useState('dueDay');
+  React.useEffect(() => { if (open) { setF(init()); setStep(0); setWhich('dueDay'); } }, [open]);
+  const set = (k) => (v) => setF(s => ({ ...s, [k]: v?.target ? v.target.value : v }));
+  const n = parseAmount(f.amount);
+  const steps = ['Monto', 'Fechas', 'Repetición'];
+  const exMk = f.start < currentMonth() ? currentMonth() : f.start;
+  const example = rentDates({ closeDay: f.closeDay, dueDay: f.dueDay }, exMk);
+  const total = f.mode === 'hasta' ? monthsLeft({ repeatUntil: f.until }, f.start) + 1 : null;
+
+  const submit = async () => {
+    const base = home ? stripMeta(home) : { name: 'Mi casa', type: 'alquiler', attachments: [] };
+    const data = { ...base, rentAmount: n, currency: f.currency, closeDay: f.closeDay, dueDay: f.dueDay, payDay: f.dueDay, rentStart: `${f.start}-01`,
+      repeatUntil: f.mode === 'hasta' ? f.until : '', askEachMonth: f.ask,
+      monthAmounts: { ...(home?.monthAmounts || {}), [f.start < currentMonth() ? currentMonth() : f.start]: n } };
+    if (!home) data.rentHistory = [{ date: `${f.start}-01`, amount: n }];
+    else if (n !== Number(home.rentAmount)) data.rentHistory = [...(home.rentHistory || []), { date: todayISO(), amount: n }].slice(-40);
+    const saved = await save('home', data, { id: home?.id });
+    // Vencimiento mensual sincronizado con el alquiler
+    if (alquilerCat) {
+      let m = f.start < currentMonth() ? currentMonth() : f.start;
+      let next = rentDates(data, m).due; if (next < todayISO()) next = rentDates(data, addMonths(m, 1)).due;
+      const ex = dues.find(d => d.categoryId === alquilerCat.id);
+      const due = { ...(ex ? stripMeta(ex) : { remindDays: 3, attachments: [] }), name: 'Alquiler', amount: n, currency: f.currency, categoryId: alquilerCat.id, nextDate: next, day: f.dueDay, recurrence: 'mensual', until: data.repeatUntil, active: !data.repeatUntil || next.slice(0, 7) <= data.repeatUntil };
+      await save('due', due, { id: ex?.id });
+    }
+    showToast('Alquiler guardado'); onClose();
+  };
+
+  return (
+    <Sheet open={open} onClose={onClose} title={home ? 'Editar alquiler' : 'Configurar alquiler'}>
+      <div className="steps">{steps.map((t, i) => <button type="button" key={t} className={cls(i === step && 'on', i < step && 'done')} onClick={() => (i < step || n) && setStep(i)}><span>{i < step ? <Check size={12} /> : i + 1}</span>{t}</button>)}</div>
+
+      {step === 0 && <>
+        <div className="amount-box">
+          <AmountInput className="input amount-input num" placeholder="0" value={f.amount} onChange={set('amount')} autoFocus aria-label="Monto del alquiler" />
+          <div className="row" style={{ justifyContent: 'center' }}><Seg className="sm" options={[{ value: 'ARS', label: '$ Pesos' }, { value: 'USD', label: 'US$ Dólares' }]} value={f.currency} onChange={set('currency')} /></div>
+        </div>
+        <Field label="¿Desde qué mes?"><input className="input" type="month" value={f.start} onChange={set('start')} /></Field>
+        <button className="btn primary block" disabled={!n} onClick={() => setStep(1)}>Siguiente</button>
+      </>}
+
+      {step === 1 && <>
+        <div className="grid2">
+          <button type="button" className={cls('date-pick', which === 'closeDay' && 'on')} onClick={() => setWhich('closeDay')}><span className="k">📋 Día de cierre</span><b>{f.closeDay}</b><span className="tiny muted">Te pasan el monto</span></button>
+          <button type="button" className={cls('date-pick due', which === 'dueDay' && 'on')} onClick={() => setWhich('dueDay')}><span className="k">⏰ Día de vencimiento</span><b>{f.dueDay}</b><span className="tiny muted">Último día para pagar</span></button>
+        </div>
+        <div className="mt12"><DayGrid value={f[which]} other={which === 'dueDay' ? f.closeDay : f.dueDay} onChange={(d) => { set(which)(d); if (which === 'closeDay') setWhich('dueDay'); }} /></div>
+        <div className="card small mt12" style={{ padding: 12 }}>
+          Ejemplo en {monthName(exMk).toLowerCase()}: cierra el <b>{shortDate(example.close)}</b> y vence el <b>{shortDate(example.due)}</b>. Te aviso 3 días antes del vencimiento.
+        </div>
+        <div className="row mt16"><button className="btn grow" onClick={() => setStep(0)}>Atrás</button><button className="btn primary grow" onClick={() => setStep(2)}>Siguiente</button></div>
+      </>}
+
+      {step === 2 && <>
+        <div className="field"><label>¿Hasta cuándo se repite?</label>
+          <div className="col" style={{ gap: 8 }}>
+            <button type="button" className={cls('radio-card', f.mode === 'siempre' && 'on')} onClick={() => set('mode')('siempre')}><i /><div><b>Todos los meses</b><div className="tiny muted">Sin fecha de fin, hasta que lo cambies</div></div></button>
+            <button type="button" className={cls('radio-card', f.mode === 'hasta' && 'on')} onClick={() => set('mode')('hasta')}><i /><div className="grow"><b>Hasta un mes puntual</b><div className="tiny muted">Por ejemplo, el fin del contrato</div></div></button>
+          </div>
+        </div>
+        {f.mode === 'hasta' && <>
+          <Field label="Último mes" hint={total > 0 ? `${total} ${total === 1 ? 'mes' : 'meses'} de ${fmtMoney(n, f.currency, { compact: true })}` : 'Tiene que ser después del mes de inicio'}>
+            <input className="input" type="month" value={f.until} min={f.start} onChange={set('until')} />
+          </Field>
+          <div className="chips" style={{ marginTop: -6, marginBottom: 14 }}>
+            {[6, 12, 24, 36].map(k => <button type="button" key={k} className={cls('chip', f.until === addMonths(f.start, k - 1) && 'on')} onClick={() => set('until')(addMonths(f.start, k - 1))}>{k} meses</button>)}
+            {home?.contractEnd && <button type="button" className={cls('chip', f.until === home.contractEnd.slice(0, 7) && 'on')} onClick={() => set('until')(home.contractEnd.slice(0, 7))}>Fin del contrato</button>}
+          </div>
+        </>}
+        <div className="card row" style={{ marginBottom: 14 }}>
+          <div className="grow"><div className="bold">Consultarme cada mes</div><div className="small muted">Al empezar el mes te pregunto: “¿sigue siendo {fmtMoney(n, f.currency, { compact: true })}?”. Si no respondés, uso el mismo monto.</div></div>
+          <Toggle on={f.ask} onChange={set('ask')} label="Consultar" />
+        </div>
+        <div className="card rent-summary">
+          <div className="kv"><span>Monto</span><b className="num">{fmtMoney(n, f.currency)}</b></div>
+          <div className="kv"><span>Cierre / vence</span><span>día {f.closeDay} / día {f.dueDay}</span></div>
+          <div className="kv"><span>Se repite</span><span>{f.mode === 'siempre' ? `desde ${monthName(f.start).toLowerCase()}, sin fin` : `${monthName(exMk).toLowerCase()} → ${monthName(f.until).toLowerCase()}`}</span></div>
+        </div>
+        <div className="row mt16"><button className="btn grow" onClick={() => setStep(1)}>Atrás</button><button className="btn primary grow" disabled={!n || (f.mode === 'hasta' && f.until < f.start)} onClick={submit}>Guardar alquiler</button></div>
+      </>}
+    </Sheet>
   );
 }

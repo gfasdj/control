@@ -3,7 +3,7 @@ import { getBackend, resetBackend } from './lib/backend.js';
 import { uid } from './lib/util.js';
 import { cachedRates, fetchRates, usdRate } from './lib/rates.js';
 import { DEFAULT_EXPENSE_CATS, DEFAULT_INCOME_CATS, DEFAULT_ASSET_CATS } from './lib/defaults.js';
-import { computeAlerts } from './lib/analytics.js';
+import { computeAlerts, advanceDue } from './lib/analytics.js';
 import { notifyNew, scheduleDueNotifications, requestNotifPermission } from './lib/notify.js';
 import { buildSnapshot, pushWidgets, widgetsAvailable } from './lib/widgets.js';
 import { Capacitor } from '@capacitor/core';
@@ -108,9 +108,24 @@ export function StoreProvider({ children }) {
     setLoadedHh(hhId);
   }, [backend, hhId, showToast]);
 
+  // Actualización rápida (sin pantalla de carga): tirar para abajo, o al volver a la app
+  const lastSync = useRef(0);
+  const refresh = useCallback(async () => {
+    if (!hhId) return;
+    lastSync.current = Date.now();
+    const [recs, mem] = await Promise.all([backend.listRecords(hhId), backend.members(hhId)]);
+    setRecords(recs); setMembers(mem);
+  }, [backend, hhId]);
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === 'visible' && Date.now() - lastSync.current > 15000) refresh().catch(() => {}); };
+    document.addEventListener('visibilitychange', f); window.addEventListener('focus', f);
+    return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('focus', f); };
+  }, [refresh]);
+
   useEffect(() => {
     if (!hhId || !user) return;
     localStorage.setItem('control.hh.' + user.id, hhId);
+    lastSync.current = Date.now();
     loadRecords();
     const off = backend.subscribe(hhId, (ev) => {
       if (ev.type === 'upsert') setRecords(rs => [...rs.filter(r => r.id !== ev.record.id), ev.record]);
@@ -140,7 +155,7 @@ export function StoreProvider({ children }) {
     return {
       cats, catById, allMovs,
       dues: by('due').sort((a, b) => (a.nextDate || '').localeCompare(b.nextDate || '')),
-      vehicles: by('vehicle'), assets: by('asset'), investments: by('investment'), goals: by('goal'), homes: by('home'),
+      vehicles: by('vehicle'), assets: by('asset'), investments: by('investment'), goals: by('goal'), homes: by('home'), cards: by('card'),
     };
   }, [records]);
 
@@ -232,6 +247,30 @@ export function StoreProvider({ children }) {
     if (fixes.length) backend.upsertMany(fixes).then(loadRecords).catch(() => { homeChecked.current[hhId] = false; });
   }, [hhId, user, loading, data.cats, records, backend, loadRecords]);
 
+  // Gastos que se repiten solos (suscripciones): al llegar la fecha se cargan y el vencimiento avanza.
+  // Lo hace solo el dueño del vencimiento, para que no se duplique entre celulares.
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!hhId || !user || loading || autoRan.current || !records.length) return;
+    autoRan.current = true;
+    const today = new Date(); const tISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    (async () => {
+      let n = 0;
+      for (const d0 of data.dues.filter(d => d.auto && d.active !== false && d.owner_id === user.id && d.nextDate <= tISO)) {
+        let d = d0; let guard = 0;
+        const { id, kind, owner_id, private: p, created_at, updated_at, ...dd } = d0; d = dd;
+        while (d.active !== false && d.nextDate <= tISO && guard++ < 12) {
+          const dup = data.allMovs.find(m => m.dueId === id && m.date === d.nextDate);
+          const mv = dup || await save('movement', { type: 'gasto', amount: Number(d.amount) || 0, currency: d.currency || 'ARS', categoryId: d.categoryId, date: d.nextDate, note: d.name, method: d.method || 'debito', cuotas: 1, userId: user.id, attachments: [], dueId: id, auto: true }, { isPrivate: p });
+          if (!dup) n++;
+          d = advanceDue(d, mv.id);
+        }
+        await save('due', d, { id });
+      }
+      if (n) showToast(`Se cargaron ${n} gasto${n > 1 ? 's' : ''} que se repiten`);
+    })().catch(() => {});
+  }, [hhId, user, loading, records.length]);
+
   const createHousehold = useCallback(async (name) => {
     const id = await backend.createHousehold(name);
     await seedHousehold(id);
@@ -258,7 +297,7 @@ export function StoreProvider({ children }) {
   const value = {
     backend, user, profile, households, hhId, setHhId, household: households.find(h => h.id === hhId), members, memberById,
     records, loading, rates, rate, settings, scope, movs, ...data, alerts: visibleAlerts, allAlerts: alerts, dismissAlert,
-    save, remove, createHousehold, joinHousehold, loadHouseholds, loadRecords, updateProfile, updateSettings, switchBackend,
+    save, remove, refresh, createHousehold, joinHousehold, loadHouseholds, loadRecords, updateProfile, updateSettings, switchBackend,
     toast, showToast, online, recovery, setRecovery, householdsLoaded, hhReady: !!hhId && loadedHh === hhId, refreshWidgets: () => setWidgetTick(n => n + 1),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

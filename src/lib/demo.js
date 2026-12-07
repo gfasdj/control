@@ -49,12 +49,12 @@ export async function loadDemo() {
     mov({ type: 'ingreso', amount: 1450000 + (5 - b) * 40000, date: dt(1), categoryId: cat['Sueldo'], note: 'Sueldo', method: 'transferencia', userId: A });
     mov({ type: 'ingreso', amount: 1100000 + (5 - b) * 30000, date: dt(1), categoryId: cat['Sueldo'], note: 'Sueldo', method: 'transferencia', userId: B }, B);
     if (b % 2 === 0) mov({ type: 'ingreso', amount: 180000, date: dt(15), categoryId: cat['Trabajo extra / freelance'], note: 'Trabajo extra', method: 'transferencia', userId: A });
-    if (inMonth(5)) mov({ type: 'gasto', amount: 420000 + (5 - b) * 15000, date: dt(5), categoryId: cat['Alquiler'], note: 'Alquiler', method: 'transferencia', userId: A });
+    if (b > 0 && inMonth(5)) mov({ type: 'gasto', amount: 420000 + (5 - b) * 15000, date: dt(5), categoryId: cat['Alquiler'], note: 'Alquiler', method: 'transferencia', userId: A });
     if (inMonth(8)) mov({ type: 'gasto', amount: 85000, date: dt(8), categoryId: cat['Expensas'], note: 'Expensas', method: 'transferencia', userId: B });
     if (inMonth(10)) mov({ type: 'gasto', amount: 32000 + b * 1500, date: dt(10), categoryId: cat['Luz'], note: 'Luz', userId: A });
     if (inMonth(12)) mov({ type: 'gasto', amount: 21000, date: dt(12), categoryId: cat['Gas'], note: 'Gas', userId: B });
     if (inMonth(14)) mov({ type: 'gasto', amount: 28000, date: dt(14), categoryId: cat['Internet y telefonía'], note: 'Internet', userId: A });
-    if (inMonth(2)) mov({ type: 'gasto', amount: 15500, date: dt(2), categoryId: cat['Streaming y suscripciones'], note: 'Netflix + Spotify', method: 'credito', userId: B });
+    if (b > 0 && inMonth(2)) mov({ type: 'gasto', amount: 15500, date: dt(2), categoryId: cat['Streaming y suscripciones'], note: 'Netflix + Spotify', method: 'credito', userId: B });
     for (let d = 2; d <= last; d += 4) mov({ type: 'gasto', amount: 22000 + (d * 1931 + b * 777) % 38000, date: dt(d), categoryId: cat['Supermercado'], note: d % 8 === 2 ? 'Súper mensual' : 'Súper', userId: d % 3 ? A : B });
     const deliveries = b === 0 ? Math.min(7, Math.ceil(last / 1.2)) : 4 + (b % 2);
     for (let i = 0; i < deliveries; i++) { const d = 1 + i * (b === 0 ? 1 : 6); if (inMonth(d)) mov({ type: 'gasto', amount: 14000 + i * 1300, date: dt(d), categoryId: cat['Comida pedida'], note: ['PedidosYa', 'Rappi', 'Pizzería', 'Sushi'][i % 4], method: 'credito', userId: i % 2 ? B : A }); }
@@ -77,18 +77,24 @@ export async function loadDemo() {
   const start = (() => { const d = new Date(now.getFullYear() - 1, now.getMonth() - 2, 1); return iso(d); })();
   const end = (() => { const d = new Date(now.getFullYear() + 1, now.getMonth() - 2, 1); return iso(d); })();
   add('home', { name: 'Depto de la calle San Martín', address: 'San Martín 1234, 3°B', type: 'alquiler', rentAmount: 495000, currency: 'ARS', payDay: 10,
-    contractStart: start, contractEnd: end, adjustEvery: 3, adjustIndex: 'ICL', deposit: 420000, depositCurrency: 'ARS', agency: 'Inmobiliaria Centro', contact: '379 400-0000',
+    contractStart: start, contractEnd: end, closeDay: 1, dueDay: 10, payDay: 10, repeatUntil: end.slice(0, 7), askEachMonth: true, monthAmounts: { [ym(1)]: 495000 }, adjustEvery: 3, adjustIndex: 'ICL', deposit: 420000, depositCurrency: 'ARS', agency: 'Inmobiliaria Centro', contact: '379 400-0000',
     rentHistory: [{ date: start, amount: 380000 }, { date: ym(9) + '-01', amount: 420000 }, { date: ym(6) + '-01', amount: 452000 }, { date: ym(3) + '-01', amount: 495000 }], attachments: [] });
   mov({ type: 'gasto', amount: 120000, date: ym(2) + '-08', categoryId: cat['Expensas extraordinarias'], note: 'Arreglo del ascensor', method: 'transferencia', userId: B }, B);
   mov({ type: 'gasto', amount: 45000, date: ym(1) + '-15', categoryId: cat['Arreglos y mantenimiento'], note: 'Plomero (pérdida baño)', method: 'efectivo', userId: A });
   mov({ type: 'gasto', amount: 28000, date: ym(0) + '-03', categoryId: cat['Arreglos y mantenimiento'], note: 'Cerrajero', method: 'efectivo', userId: A });
   for (let b = 5; b >= 0; b--) { const m = ym(b); if (b > 0 || now.getDate() >= 11) mov({ type: 'gasto', amount: 14000 + b * 500, date: m + '-11', categoryId: cat['Agua'], note: 'Aguas', userId: B }, B); }
-  add('due', { name: 'Alquiler', amount: 495000, currency: 'ARS', categoryId: cat['Alquiler'], nextDate: day(2), day: Number(day(2).slice(8)), recurrence: 'mensual', remindDays: 3 });
+  add('due', { name: 'Alquiler', amount: 495000, currency: 'ARS', categoryId: cat['Alquiler'], nextDate: ym(0) + '-10', day: 10, recurrence: 'mensual', until: end.slice(0, 7), remindDays: 3 });
+  add('due', { name: 'Netflix + Spotify', amount: 15500, currency: 'ARS', categoryId: cat['Streaming y suscripciones'], nextDate: ym(0) + '-02', day: 2, recurrence: 'mensual', auto: true, method: 'credito', remindDays: 1 });
   add('due', { name: 'Expensas', amount: 85000, currency: 'ARS', categoryId: cat['Expensas'], nextDate: day(9), day: Number(day(9).slice(8)), recurrence: 'mensual', remindDays: 5 });
   add('due', { name: 'Luz', amount: 33000, currency: 'ARS', categoryId: cat['Luz'], nextDate: day(-1), day: Number(day(-1).slice(8)), recurrence: 'bimestral', remindDays: 3 });
   add('due', { name: 'Internet', amount: 28000, currency: 'ARS', categoryId: cat['Internet y telefonía'], nextDate: day(12), day: Number(day(12).slice(8)), recurrence: 'mensual', remindDays: 3 });
   add('due', { name: 'Seguro del Gol', amount: 64000, currency: 'ARS', categoryId: cat['Seguro vehículo'], nextDate: day(18), day: Number(day(18).slice(8)), recurrence: 'mensual', remindDays: 5 });
 
+  const visa = add('card', { name: 'Visa Galicia', brand: 'visa', last4: '4417', color: '#1e3a8a', closeDay: 26, dueDay: 5, paid: {} });
+  const master = add('card', { name: 'Master Santander', brand: 'master', last4: '8820', color: '#7c2d12', closeDay: 3, dueDay: 12, paid: {} });
+  // Las compras con tarjeta de la demo se reparten entre las dos tarjetas
+  let flip = 0;
+  Object.values(recs).forEach(r => { if (r.kind === 'movement' && r.data.method === 'credito') r.data.cardId = (flip++ % 3 === 2) ? master : visa; });
   const viaje = add('goal', { name: 'Vacaciones', target: 3000, currency: 'USD', deadline: ym(-7) + '-01', icon: '🏖️', color: '#00a888', saved: 300 });
   add('goal', { name: 'Fondo de emergencia', target: 3000000, currency: 'ARS', deadline: '', icon: '🛟', color: '#338ced', saved: 600000 });
   add('investment', { type: 'plazo_fijo', name: 'Plazo fijo Banco Nación', currency: 'ARS', amount: 2000000, date: day(-27), tna: 33, days: 30, platform: 'Banco Nación' });

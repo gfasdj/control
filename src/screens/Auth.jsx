@@ -21,7 +21,11 @@ export default function Auth() {
   const cloudAvailable = !!getCloudConfig();
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e });
 
-  useEffect(() => { if (backend.mode === 'local') backend.listLocalUsers().then(setLocalUsers); }, [backend]);
+  useEffect(() => { if (backend.mode === 'local') backend.listLocalUsers().then(async (us) => {
+    setLocalUsers(us);
+    // Demo en un archivo: entra directo con datos de ejemplo
+    if (typeof __DEMO__ !== 'undefined' && __DEMO__ && !us.length) { setBusy(true); await loadDemo(); location.hash = '#/casa'; location.reload(); }
+  }); }, [backend]);
 
   const submit = async (e) => {
     e?.preventDefault(); setError('');

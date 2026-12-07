@@ -59,7 +59,7 @@ function CategoryForm({ c, onClose }) {
         <Ico icon={f.icon} color={f.color} size="lg" />
         <input className="input grow" value={f.name} onChange={set('name')} placeholder="Nombre" autoFocus={!c.id} />
       </div>
-      <Field label="Ícono"><div className="chips" style={{ flexWrap: 'wrap' }}>{ICONS.map(i => <button key={i} className={cls('chip', f.icon === i && 'on')} style={{ fontSize: 18, padding: '6px 9px' }} onClick={() => set('icon')(i)}>{i}</button>)}</div></Field>
+      <Field label="Ícono"><div className="icon-grid">{ICONS.map(i => <button key={i} type="button" aria-label={i} className={cls(f.icon === i && 'on')} onClick={() => set('icon')(i)}><span>{i}</span></button>)}</div></Field>
       <Field label="Color"><div className="swatches">{COLORS.map(x => <button key={x} aria-label={x} className={cls('swatch', f.color === x && 'on')} style={{ background: x }} onClick={() => set('color')(x)} />)}</div></Field>
       {f.type === 'gasto' && <>
         <Field label="Límite mensual" hint="Te aviso al llegar al 80% y si te pasás. Dejalo vacío para no tener límite.">

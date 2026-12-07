@@ -51,6 +51,18 @@ export function monthlySeries(movs, months, rate, endMk = currentMonth()) {
   return out;
 }
 
+// Financiación en cuotas: total, cuánto de más y tasa efectiva mensual/anual (sistema francés)
+export function financing(cash, cuota, n) {
+  const total = cuota * n; const extra = total - cash;
+  let tem = 0;
+  if (extra > 0.5 && cash > 0) {
+    let lo = 0, hi = 1;   // bisección: cash = cuota * (1 - (1+i)^-n) / i
+    for (let k = 0; k < 80; k++) { const i = (lo + hi) / 2; const pv = cuota * (1 - Math.pow(1 + i, -n)) / i; if (pv > cash) lo = i; else hi = i; }
+    tem = (lo + hi) / 2;
+  }
+  return { cuota, total, extra, pct: cash ? extra / cash * 100 : 0, tem: tem * 100, tea: (Math.pow(1 + tem, 12) - 1) * 100 };
+}
+
 // Cuotas pendientes: compromisos futuros por mes
 export function installmentPlans(movs) {
   const cm = currentMonth();
@@ -133,6 +145,8 @@ export function advanceDue(d, movementId) {
   const last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
   n.setDate(Math.min(day, last));
   const iso = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  // "Se repite hasta": pasado ese mes, el vencimiento termina
+  if (d.until && iso.slice(0, 7) > d.until) return { ...d, history, active: false };
   return { ...d, history, nextDate: iso, day };
 }
 

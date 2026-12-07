@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, createContext, useContext } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X, Paperclip, FileText, Camera } from 'lucide-react';
 import { fmtMoney, monthName, addMonths, cls } from '../lib/util.js';
 import { prepareFile } from '../lib/images.js';
@@ -73,7 +74,8 @@ export function Sheet({ open, onClose, title, children }) {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // En un portal: así ningún contenedor (vidrio, transformaciones) recorta ni mueve la hoja
+  return createPortal(
     <>
       <div className="overlay" onClick={onClose} />
       <div className="sheet" role="dialog" aria-label={title}>
@@ -81,7 +83,7 @@ export function Sheet({ open, onClose, title, children }) {
         {title && <h2>{title}</h2>}
         {children}
       </div>
-    </>
+    </>, document.body
   );
 }
 
@@ -121,17 +123,42 @@ export function Progress({ value, color = 'var(--accent)', height = 8 }) {
 }
 
 export function MonthNav({ value, onChange, light }) {
+  const [open, setOpen] = useState(false);
   return (
     <div className={cls('month-nav', light && 'page-month')}>
       <button aria-label="Mes anterior" onClick={() => onChange(addMonths(value, -1))}><ChevronLeft size={18} /></button>
-      <span>{monthName(value)}</span>
+      <span role="button" tabIndex={0} className="mn-label" title="Elegir mes" onClick={() => setOpen(true)} onKeyDown={e => e.key === 'Enter' && setOpen(true)}>{monthName(value)}</span>
       <button aria-label="Mes siguiente" onClick={() => onChange(addMonths(value, 1))}><ChevronRight size={18} /></button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Elegir mes">
+        <MonthPicker value={value} onPick={(mk) => { onChange(mk); setOpen(false); }} />
+      </Sheet>
+    </div>
+  );
+}
+
+// Calendario de meses: año arriba, 12 meses en grilla
+export function MonthPicker({ value, onPick }) {
+  const now = new Date(); const cur = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const [year, setYear] = useState(Number(value.slice(0, 4)));
+  return (
+    <div className="mpick">
+      <div className="mpick-year">
+        <button className="icon-btn" aria-label="Año anterior" onClick={() => setYear(y => y - 1)}><ChevronLeft size={18} /></button>
+        <b className="num">{year}</b>
+        <button className="icon-btn" aria-label="Año siguiente" onClick={() => setYear(y => y + 1)}><ChevronRight size={18} /></button>
+      </div>
+      <div className="mpick-grid">
+        {Array.from({ length: 12 }, (_, i) => { const mk = `${year}-${String(i + 1).padStart(2, '0')}`; return (
+          <button key={mk} className={cls(mk === value && 'on', mk === cur && 'today')} onClick={() => onPick(mk)}>{monthName(mk, true)}</button>
+        ); })}
+      </div>
+      <button className="btn block mt16" onClick={() => onPick(cur)}>Ir al mes actual</button>
     </div>
   );
 }
 
 export const Ico = ({ icon, color = '#64748b', size }) => (
-  <div className={cls('ico', size)} style={{ background: `${color}26`, color }}>{icon}</div>
+  <div className={cls('ico', size)} style={{ background: `${color}26`, color }}><span className="emo">{icon}</span></div>
 );
 
 // ---------- Confirmación ----------
