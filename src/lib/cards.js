@@ -8,7 +8,10 @@ export const CARD_BRANDS = [
   { id: 'visa', label: 'Visa' }, { id: 'master', label: 'Mastercard' }, { id: 'amex', label: 'American Express' },
   { id: 'naranja', label: 'Naranja X' }, { id: 'cabal', label: 'Cabal' }, { id: 'otra', label: 'Otra' },
 ];
-export const CARD_COLORS = ['#1e3a8a', '#7c2d12', '#065f46', '#4c1d95', '#831843', '#0f172a', '#b45309', '#155e75'];
+// Tipo de tarjeta: crédito (con cierre, vencimiento y resumen) o débito (solo para identificar el pago)
+export const isCreditCard = (c) => (c?.cardType || 'credito') === 'credito';
+
+export const CARD_COLORS = ['#1e3a8a', '#7c2d12', '#065f46', '#4c1d95', '#831843', '#334155', '#b45309', '#155e75'];
 
 const dayIn = (mk, day) => { const [y, m] = mk.split('-').map(Number); const last = new Date(y, m, 0).getDate(); return `${mk}-${String(Math.min(Number(day) || 1, last)).padStart(2, '0')}`; };
 export const closeDate = (card, mk) => Number(card.closeDay) < Number(card.dueDay) ? dayIn(mk, card.closeDay) : dayIn(addMonths(mk, -1), card.closeDay);

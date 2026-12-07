@@ -4,7 +4,7 @@ import { useStore } from '../store.jsx';
 import { Topbar, Field, Seg, Empty, Ico, Sheet, CategoryPicker, Toggle, Attachments, useConfirm, Progress, AmountInput, MonthNav } from '../components/ui.jsx';
 import { SimpleBars } from '../components/charts.jsx';
 import { installmentPlans, futureCommitments, advanceDue } from '../lib/analytics.js';
-import { CARD_BRANDS, CARD_COLORS, statement, currentStatementMonth, statementStatus, closeDate, dueDate } from '../lib/cards.js';
+import { CARD_BRANDS, CARD_COLORS, isCreditCard, statement, currentStatementMonth, statementStatus, closeDate, dueDate } from '../lib/cards.js';
 import { DUE_RECURRENCE } from '../lib/defaults.js';
 import { fmtMoney, fmtDate, relDay, daysUntil, parseAmount, todayISO, monthName, sum, cls, monthKey, addMonths } from '../lib/util.js';
 import { go } from '../router.js';
@@ -13,7 +13,7 @@ export function Dues() {
   const { dues, catById, save, remove, showToast, cards, movs } = useStore();
   const confirm = useConfirm();
   const today = todayISO();
-  const cardDues = cards.map(c => { const mk = currentStatementMonth(c, today); const st = statement(c, movs, mk); return { c, st, ss: statementStatus(st, today) }; }).filter(x => x.st.total > 0 && !x.st.paid);
+  const cardDues = cards.filter(isCreditCard).map(c => { const mk = currentStatementMonth(c, today); const st = statement(c, movs, mk); return { c, st, ss: statementStatus(st, today) }; }).filter(x => x.st.total > 0 && !x.st.paid);
   const [edit, setEdit] = useState(null);
   const active = dues.filter(d => d.active !== false);
   const done = dues.filter(d => d.active === false);
@@ -108,6 +108,11 @@ function DueForm({ d, onClose, onDelete }) {
       <div className="card row" style={{ marginBottom: 14 }}><Lock size={18} className="muted" /><div className="grow bold">Solo lo veo yo</div><Toggle on={isPrivate} onChange={setPrivate} label="Privado" /></div>
       <div className="row">
         {d.id && <button className="btn danger" onClick={onDelete} aria-label="Borrar"><Trash2 size={18} /></button>}
+        {d.id && d.active !== false && d.recurrence !== 'unico' && <button className="btn" onClick={async () => {
+          const { id, kind, owner_id, private: p, created_at, updated_at, ...rest } = f;
+          await save('due', { ...rest, amount: parseAmount(f.amount) || '', active: false, endedOn: todayISO() }, { id: d.id, isPrivate });
+          showToast(`${f.name} dado de baja`); onClose();
+        }}>Dar de baja</button>}
         <button className="btn primary grow" onClick={async () => {
           if (!f.name.trim() || !f.nextDate) return showToast('Completá nombre y fecha', 'error');
           const { id, kind, owner_id, private: p, created_at, updated_at, ...rest } = f;
@@ -169,18 +174,19 @@ export function Cuotas({ params = {} }) {
 }
 
 // ---------- Tarjetas ----------
-const NEW_CARD = (i) => ({ name: '', brand: 'visa', last4: '', color: CARD_COLORS[i % CARD_COLORS.length], closeDay: 26, dueDay: 5, paid: {} });
+const NEW_CARD = (i) => ({ name: '', cardType: 'credito', brand: 'visa', last4: '', color: CARD_COLORS[i % CARD_COLORS.length], closeDay: 26, dueDay: 5, paid: {} });
 const fmtDay = (iso) => `${Number(iso.slice(8))} ${monthName(iso.slice(0, 7), true)}`;
 const strip = ({ id, kind, owner_id, private: p, created_at, updated_at, ...r }) => r;
 
 function CardsSection({ onEdit, onOpen }) {
-  const { cards, movs } = useStore();
+  const { cards: allCards, movs } = useStore();
   const today = todayISO();
-  if (!cards.length) return (
+  const cards = allCards.filter(isCreditCard), debit = allCards.filter(c => !isCreditCard(c));
+  if (!allCards.length) return (
     <div className="card"><Empty emoji="💳" title="Cargá tus tarjetas" text="Con el día de cierre y de vencimiento calculo en qué resumen cae cada compra y cuánto vas a pagar cada mes."
       action={<button className="btn primary" onClick={() => onEdit(NEW_CARD(0))}>Agregar tarjeta</button>} /></div>
   );
-  return (
+  return (<>
     <div className="cc-list">
       {cards.map(c => {
         const mk = currentStatementMonth(c, today);
@@ -208,7 +214,16 @@ function CardsSection({ onEdit, onOpen }) {
         );
       })}
     </div>
-  );
+    {debit.length > 0 && <>
+      <div className="section-title"><h3 style={{ fontSize: 15 }}>Tarjetas de débito</h3></div>
+      <div className="list">{debit.map(c => (
+        <button key={c.id} className="item" onClick={() => onEdit({ ...c })}>
+          <div className="ico sm" style={{ background: c.color, color: '#fff' }}>💳</div>
+          <div className="grow"><div className="t">{c.name}{c.last4 ? ` ·${c.last4}` : ''}</div><div className="s">Débito · {CARD_BRANDS.find(b => b.id === c.brand)?.label}</div></div>
+          <span className="small muted">{movs.filter(m => m.cardId === c.id && m.date?.slice(0, 7) === today.slice(0, 7)).length} pagos este mes</span>
+        </button>))}</div>
+    </>}
+  </>);
 }
 
 function StatementSheet({ card, initial, onClose }) {
@@ -268,18 +283,21 @@ function CardForm({ c, onClose }) {
       <div className="cc" style={{ '--cc': f.color, marginBottom: 14, cursor: 'default' }}>
         <div className="cc-top"><b>{f.name || 'Mi tarjeta'}</b><span>{CARD_BRANDS.find(b => b.id === f.brand)?.label}</span></div>
         <div className="cc-chip" /><div className="cc-num num">•••• {f.last4 || '0000'}</div>
-        <div className="cc-dates"><span>Cierra el {f.closeDay}</span><span>Vence el {f.dueDay}</span></div>
+        <div className="cc-dates">{isCreditCard(f) ? <><span>Cierra el {f.closeDay}</span><span>Vence el {f.dueDay}</span></> : <span>Débito</span>}</div>
       </div>
       <div className="grid2">
         <Field label="Nombre"><input className="input" value={f.name} onChange={set('name')} placeholder="Ej: Visa Galicia" autoFocus={!c.id} /></Field>
         <Field label="Últimos 4 números" hint="Opcional, para reconocerla"><input className="input num" inputMode="numeric" value={f.last4} onChange={e => set('last4')(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="1234" /></Field>
       </div>
+      <Field label="Tipo"><Seg options={[{ value: 'credito', label: '💳 Crédito' }, { value: 'debito', label: '🏦 Débito' }]} value={f.cardType || 'credito'} onChange={set('cardType')} /></Field>
       <Field label="Marca"><div className="chips" style={{ flexWrap: 'wrap' }}>{CARD_BRANDS.map(b => <button type="button" key={b.id} className={cls('chip', f.brand === b.id && 'on')} onClick={() => set('brand')(b.id)}>{b.label}</button>)}</div></Field>
+      {isCreditCard(f) && <>
       <div className="grid2">
         <Field label="Día de cierre"><select className="select" value={f.closeDay} onChange={e => set('closeDay')(Number(e.target.value))}>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></Field>
         <Field label="Día de vencimiento"><select className="select" value={f.dueDay} onChange={e => set('dueDay')(Number(e.target.value))}>{Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></Field>
       </div>
       <div className="small muted" style={{ marginTop: -4, marginBottom: 14 }}>Ej.: el resumen de {monthName(addMonths(monthKey(todayISO()), 1)).toLowerCase()} cierra el {fmtDay(ex.close)} y vence el {fmtDay(ex.due)}. Si el banco mueve las fechas algún mes, cambialas acá.</div>
+      </>}
       <Field label="Color"><div className="swatches">{CARD_COLORS.map(x => <button type="button" key={x} aria-label={x} className={cls('swatch', f.color === x && 'on')} style={{ background: x }} onClick={() => set('color')(x)} />)}</div></Field>
       <div className="row mt12">
         {c.id && <button className="btn danger" aria-label="Borrar" onClick={async () => {

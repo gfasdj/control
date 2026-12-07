@@ -6,7 +6,7 @@ import { PAY_METHODS } from '../lib/defaults.js';
 import { todayISO, parseAmount, fmtMoney, monthKey, addMonths, monthName, cls, fmtNum } from '../lib/util.js';
 import { back } from '../router.js';
 import { advanceDue, financing } from '../lib/analytics.js';
-import { statementOf, closeDate, dueDate } from '../lib/cards.js';
+import { statementOf, closeDate, dueDate, isCreditCard } from '../lib/cards.js';
 import { go } from '../router.js';
 const fmtDay = (iso) => `${Number(iso.slice(8))} ${monthName(iso.slice(0, 7), true)}`;
 
@@ -41,7 +41,9 @@ export default function Entry({ params }) {
   const showVehicle = f.type === 'gasto' && vehicles.length > 0 && (cat?.vehicle || f.vehicleId);
   const isFuel = cat?.fuel;
   const nextMonth = addMonths(monthKey(f.date), 1);
-  const card = isCredit ? (cards.find(c => c.id === f.cardId) || (cards.length === 1 ? cards[0] : null)) : null;
+  const creditCards = cards.filter(isCreditCard), debitCards = cards.filter(c => !isCreditCard(c));
+  const card = isCredit ? (creditCards.find(c => c.id === f.cardId) || (creditCards.length === 1 ? creditCards[0] : null)) : null;
+  const debitCard = f.type === 'gasto' && f.method === 'debito' ? debitCards.find(c => c.id === f.cardId) || null : null;
   const stmt = card && f.date ? statementOf(card, f.date) : null;
   const nCuotas = Number(f.cuotas) || 1;
   const inCuotas = isCredit && nCuotas > 1;
@@ -63,7 +65,7 @@ export default function Entry({ params }) {
       method: f.type === 'gasto' ? f.method : 'transferencia', userId: f.userId || user.id,
       cuotas: isCredit ? Number(f.cuotas) || 1 : 1,
       firstInstallment: isCredit && Number(f.cuotas) > 1 ? (stmt || f.firstInstallment || monthKey(f.date)) : '',
-      cardId: card ? card.id : '',
+      cardId: card ? card.id : debitCard ? debitCard.id : '',
       vehicleId: showVehicle ? f.vehicleId : '', km: showVehicle ? parseAmount(f.km) || '' : '', litros: showVehicle && isFuel ? parseAmount(f.litros) || '' : '',
       attachments: f.attachments || [], dueId: f.dueId || '',
       rate: f.currency === 'USD' ? (existing?.rate || rate) : undefined,
@@ -72,7 +74,7 @@ export default function Entry({ params }) {
       const savedMov = await save('movement', data, { id: existing?.id, isPrivate });
       if (canRepeat && rep.on) {
         const d0 = { name: f.note.trim() || cat?.name || 'Gasto fijo', amount, currency: f.currency, categoryId: f.categoryId, nextDate: f.date, day: Number(f.date.slice(8, 10)),
-          recurrence: 'mensual', until: rep.mode === 'hasta' ? rep.until : '', auto: rep.auto, method: data.method, remindDays: 3, attachments: [], active: true };
+          recurrence: 'mensual', until: rep.mode === 'hasta' ? rep.until : '', auto: rep.auto, method: data.method, cardId: data.cardId, remindDays: 3, attachments: [], active: true };
         await save('due', advanceDue(d0, savedMov.id), { isPrivate });
       }
       if (due && !existing) {
@@ -94,6 +96,25 @@ export default function Entry({ params }) {
     const v = vehicles.find(x => x.id === f.vehicleId); if (!v) return null;
     return Math.max(Number(v.km) || 0, ...allMovs.filter(m => m.vehicleId === v.id).map(m => Number(m.km) || 0));
   }, [f.vehicleId, vehicles, allMovs]);
+
+  const repeatBody = <>
+            <div className="mt12"><Seg className="sm" options={[{ value: 'siempre', label: 'Sin fecha de fin' }, { value: 'hasta', label: 'Hasta un mes' }]} value={rep.mode} onChange={setR('mode')} /></div>
+            {rep.mode === 'hasta' && <div className="mt12"><input className="input" type="month" value={rep.until} min={monthKey(f.date)} onChange={e => setR('until')(e.target.value)} aria-label="Último mes" /></div>}
+            <div className="small muted mt12" style={{ marginBottom: 6 }}>Los meses siguientes:</div>
+            <div className="chips" style={{ flexWrap: 'wrap' }}>
+              <button type="button" className={cls('chip', rep.auto && 'on')} onClick={() => setR('auto')(true)}>⚡ Cargarlo solo</button>
+              <button type="button" className={cls('chip', !rep.auto && 'on')} onClick={() => setR('auto')(false)}>🔔 Avisarme para confirmar</button>
+            </div>
+            <div className="tiny muted mt8">{rep.auto
+              ? `Se carga solo el día ${Number(f.date.slice(8, 10))} de cada mes${amount ? ` por ${fmtMoney(amount, f.currency)}` : ''}. Si cambia el precio, lo editás en Vencimientos.`
+              : `El día ${Number(f.date.slice(8, 10))} de cada mes te aparece en Vencimientos para marcarlo pagado.`}</div>
+  </>;
+  const payMode = rep.on && canRepeat ? 'sus' : nCuotas > 1 ? 'cuotas' : 'unico';
+  const setPayMode = (m) => {
+    if (m === 'unico') { set('cuotas')(1); setRep(r => ({ ...r, on: false, touched: true })); }
+    if (m === 'cuotas') { if (nCuotas < 2) set('cuotas')(3); setRep(r => ({ ...r, on: false, touched: true })); }
+    if (m === 'sus') { set('cuotas')(1); setRep(r => ({ ...r, on: true, touched: true })); }
+  };
 
   return (
     <div className="page no-nav">
@@ -128,19 +149,30 @@ export default function Entry({ params }) {
 
       {isCredit && (
         <div className="card" style={{ marginBottom: 14 }}>
-          {cards.length > 0 ? <>
+          {creditCards.length > 0 ? <>
             <div className="card-title">💳 ¿Con qué tarjeta?</div>
-            <div className="chips" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
-              {cards.map(c => <button type="button" key={c.id} className={cls('chip', card?.id === c.id && 'on')} onClick={() => set('cardId')(c.id)}><i className="card-dot" style={{ background: c.color }} />{c.name}</button>)}
+            <div className="chips wrap" style={{ marginBottom: 10 }}>
+              {creditCards.map(c => <button type="button" key={c.id} className={cls('chip', card?.id === c.id && 'on')} onClick={() => set('cardId')(c.id)}><i className="card-dot" style={{ background: c.color }} />{c.name}{c.last4 ? ` ·${c.last4}` : ''}</button>)}
             </div>
-            {stmt && <div className="stmt-hint">Entra en el <b>resumen de {monthName(stmt).toLowerCase()}</b> · cierra {fmtDay(closeDate(card, stmt))} · vence {fmtDay(dueDate(card, stmt))}</div>}
+            {stmt && payMode !== 'sus' && <div className="stmt-hint">Entra en el <b>resumen de {monthName(stmt).toLowerCase()}</b> · cierra {fmtDay(closeDate(card, stmt))} · vence {fmtDay(dueDate(card, stmt))}</div>}
           </> : <button type="button" className="link small" style={{ marginBottom: 10 }} onClick={() => go('cuotas', { nueva: 1 })}>+ Cargá tus tarjetas (cierre y vencimiento) para calcular el resumen solo</button>}
-          <div className="card-title mt12">Cuotas</div>
-          <div className="chips">
-            {CUOTAS.map(n => <button type="button" key={n} className={cls('chip', Number(f.cuotas) === n && 'on')} onClick={() => set('cuotas')(n)}>{n === 1 ? '1 pago' : `${n} cuotas`}</button>)}
+          <div className="card-title mt12">¿Cómo se paga?</div>
+          <div className="chips wrap">
+            <button type="button" className={cls('chip', payMode === 'unico' && 'on')} onClick={() => setPayMode('unico')}>1 pago</button>
+            <button type="button" className={cls('chip', payMode === 'cuotas' && 'on')} onClick={() => setPayMode('cuotas')}>En cuotas</button>
+            {canRepeat && <button type="button" className={cls('chip', payMode === 'sus' && 'on')} onClick={() => setPayMode('sus')}>🔁 Todos los meses (suscripción)</button>}
+          </div>
+          {payMode === 'sus' && <div className="mt12">
+            <div className="small muted" style={{ marginBottom: 8 }}>Se cobra en la tarjeta todos los meses hasta que lo des de baja (en Vencimientos → Dar de baja). {looksRecurring && !rep.touched ? 'Lo elegí porque es una suscripción.' : ''}</div>
+            {repeatBody}
+          </div>}
+          {payMode === 'cuotas' && <>
+          <div className="chips wrap mt12">
+            {CUOTAS.filter(n => n > 1).map(n => <button type="button" key={n} className={cls('chip', Number(f.cuotas) === n && 'on')} onClick={() => set('cuotas')(n)}>{n} cuotas</button>)}
             <input className="input" style={{ width: 80, padding: '8px 10px' }} inputMode="numeric" placeholder="Otra" value={CUOTAS.includes(Number(f.cuotas)) ? '' : f.cuotas}
               onChange={e => set('cuotas')(e.target.value.replace(/\D/g, '').slice(0, 2))} aria-label="Otra cantidad de cuotas" />
           </div>
+          </>}
           {Number(f.cuotas) > 1 && <>
             {!card && <>
             <div className="mt12 small muted">¿Cuándo se paga la primera cuota?</div>
@@ -178,6 +210,13 @@ export default function Entry({ params }) {
         </div>
       )}
 
+      {debitCards.length > 0 && f.type === 'gasto' && f.method === 'debito' && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <div className="card-title">💳 ¿Con qué tarjeta de débito?</div>
+          <div className="chips wrap">{debitCards.map(c => <button type="button" key={c.id} className={cls('chip', f.cardId === c.id && 'on')} onClick={() => set('cardId')(f.cardId === c.id ? '' : c.id)}><i className="card-dot" style={{ background: c.color }} />{c.name}{c.last4 ? ` ·${c.last4}` : ''}</button>)}</div>
+        </div>
+      )}
+
       {showVehicle && (
         <div className="card" style={{ marginBottom: 14 }}>
           <div className="card-title">🚗 Vehículo</div>
@@ -202,25 +241,14 @@ export default function Entry({ params }) {
 
       <Attachments value={f.attachments} onChange={set('attachments')} prefix="movimientos" />
 
-      {canRepeat && (
+      {canRepeat && !isCredit && (
         <div className={cls('card repeat-card', rep.on && 'on')} style={{ marginBottom: 14 }}>
           <div className="row">
             <Repeat size={18} className={rep.on ? '' : 'muted'} style={rep.on ? { color: 'var(--accent)' } : undefined} />
             <div className="grow"><div className="bold">Se repite todos los meses</div><div className="small muted">{looksRecurring && !rep.touched ? 'Las suscripciones suelen repetirse: lo dejé activado.' : 'Netflix, Spotify, gimnasio, internet…'}</div></div>
             <Toggle on={rep.on} onChange={setR('on')} label="Se repite" />
           </div>
-          {rep.on && <>
-            <div className="mt12"><Seg className="sm" options={[{ value: 'siempre', label: 'Sin fecha de fin' }, { value: 'hasta', label: 'Hasta un mes' }]} value={rep.mode} onChange={setR('mode')} /></div>
-            {rep.mode === 'hasta' && <div className="mt12"><input className="input" type="month" value={rep.until} min={monthKey(f.date)} onChange={e => setR('until')(e.target.value)} aria-label="Último mes" /></div>}
-            <div className="small muted mt12" style={{ marginBottom: 6 }}>Los meses siguientes:</div>
-            <div className="chips" style={{ flexWrap: 'wrap' }}>
-              <button type="button" className={cls('chip', rep.auto && 'on')} onClick={() => setR('auto')(true)}>⚡ Cargarlo solo</button>
-              <button type="button" className={cls('chip', !rep.auto && 'on')} onClick={() => setR('auto')(false)}>🔔 Avisarme para confirmar</button>
-            </div>
-            <div className="tiny muted mt8">{rep.auto
-              ? `Se carga solo el día ${Number(f.date.slice(8, 10))} de cada mes${amount ? ` por ${fmtMoney(amount, f.currency)}` : ''}. Si cambia el precio, lo editás en Vencimientos.`
-              : `El día ${Number(f.date.slice(8, 10))} de cada mes te aparece en Vencimientos para marcarlo pagado.`}</div>
-          </>}
+          {rep.on && repeatBody}
         </div>
       )}
 

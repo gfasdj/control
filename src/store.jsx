@@ -261,7 +261,7 @@ export function StoreProvider({ children }) {
         const { id, kind, owner_id, private: p, created_at, updated_at, ...dd } = d0; d = dd;
         while (d.active !== false && d.nextDate <= tISO && guard++ < 12) {
           const dup = data.allMovs.find(m => m.dueId === id && m.date === d.nextDate);
-          const mv = dup || await save('movement', { type: 'gasto', amount: Number(d.amount) || 0, currency: d.currency || 'ARS', categoryId: d.categoryId, date: d.nextDate, note: d.name, method: d.method || 'debito', cuotas: 1, userId: user.id, attachments: [], dueId: id, auto: true }, { isPrivate: p });
+          const mv = dup || await save('movement', { type: 'gasto', amount: Number(d.amount) || 0, currency: d.currency || 'ARS', categoryId: d.categoryId, date: d.nextDate, note: d.name, method: d.method || 'debito', cardId: d.cardId || '', cuotas: 1, userId: user.id, attachments: [], dueId: id, auto: true }, { isPrivate: p });
           if (!dup) n++;
           d = advanceDue(d, mv.id);
         }

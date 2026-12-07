@@ -534,3 +534,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .ptr { position: fixed; left: 50%; top: calc(var(--safe-t) + 8px); z-index: 95; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); border: 1px solid var(--line-2); color: var(--accent); box-shadow: var(--shadow); transition: opacity .2s; pointer-events: none; }
 .ptr.spin svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+.card-dot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .55); }
+:root[data-theme="light"] .card-dot { box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .25); }
+@media (min-width: 960px) { .chips { flex-wrap: wrap; overflow: visible; } }
